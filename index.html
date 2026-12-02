@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MB Логер</title>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--panel2:#f6f8fa;--fg:#1b2127;--muted:#5d6975;--line:#d9dfe5;--accent:#0b6f8f;--accent-fg:#fff;color-scheme:light;
+  --body:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#101418;--panel:#181d23;--panel2:#1e252c;--fg:#e4e9ee;--muted:#93a0ad;--line:#2a323a;--accent:#43aed0;--accent-fg:#0d1a20;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101418;--panel:#181d23;--panel2:#1e252c;--fg:#e4e9ee;--muted:#93a0ad;--line:#2a323a;--accent:#43aed0;--accent-fg:#0d1a20;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--body)}
+.wrap{max-width:860px;margin:0 auto;padding:40px 16px}
+h1{margin:0 0 6px;font-size:28px}
+p{color:var(--muted);margin:0 0 24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+a.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;color:inherit;text-decoration:none}
+a.card:hover{border-color:var(--accent)}
+a.card h2{margin:0 0 6px;font-size:20px}
+a.card span{color:var(--muted);font-size:15px}
+.note{margin-top:26px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:12px 16px;color:var(--muted);font-size:14px}
+footer{margin-top:36px;color:var(--muted);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MB Логер</h1>
+  <p>Преглед на логове от MB Логер (W211, OM646, EDC16 CR3) и на CSV файлове от други програми.</p>
+  <div class="cards">
+    <a class="card" href="grafiki.html"><h2>Графики</h2><span>Дърпанията (газ над 90%) по обороти: буст, гориво, VNT, рейл, ламбда. Таблица на всеки 100 об/мин.</span></a>
+    <a class="card" href="tabela.html"><h2>Таблица</h2><span>Всеки CSV подреден: избор на колони, условия (напр. обороти ≥ 2000), сортиране, мин/средно/макс.</span></a>
+  </div>
+  <div class="note">Файлът се отваря само в твоя браузър. Нищо не се качва никъде.</div>
+  <footer>Направено от Кристиян Арнаудов. Без комерсиална цел. Тествано само на W211 E200 CDI (OM646, EDC16 CR3). Ползваш на свой риск.</footer>
+</div>
+</body>
+</html>
