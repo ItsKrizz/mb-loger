@@ -91,6 +91,7 @@ td.t{text-align:center;color:var(--muted)}
     <button class="btn sm" id="cok">Добави</button><button class="btn sm" id="cx">Отказ</button>
   </span>
   <button class="btn sm hidden" id="fullth">Пълна газ (педал ≥ 90)</button>
+  <span id="skr" class="lbl hidden" style="display:inline-flex;gap:6px;align-items:center;font-weight:400"></span>
   <span class="spacer"></span>
   <span class="lbl" id="shown"></span>
 </div>
@@ -105,6 +106,7 @@ td.t{text-align:center;color:var(--muted)}
   <div class="drop" id="drop" tabindex="0">Пусни CSV файл тук или <u>избери</u><br><small>Всякакъв CSV: двигател, кутия, засичане или от друга програма.</small></div>
   <table id="tbl" class="hidden"><colgroup id="cg"></colgroup><thead id="th"></thead><tbody id="tb"></tbody></table>
 </div>
+<script src="skrito.js"></script>
 <script>
 (function(){ try{ const t=localStorage.getItem('theme'); if(t) document.documentElement.dataset.theme=t; }catch(e){} })();
 const $=id=>document.getElementById(id);
@@ -153,7 +155,31 @@ function load(name,text){
   const dur=/time/i.test(HEAD[0])&&t0!=null&&t1!=null?(t1-t0)/(/ms/i.test(HEAD[0])?1000:1):null;
   $('info').textContent=`${ROWS.length} реда · ${HEAD.length} колони`+(dur!=null?` · ${Math.floor(dur/60)}:${String(Math.round(dur%60)).padStart(2,'0')} мин`:'');
   $('drop').classList.add('hidden'); $('tbl').classList.remove('hidden');
-  render(true);
+  initSkr(); computeOrder(); render(true);
+}
+/* скрито гориво: преизчисляване на реалното гориво, kg/h и ламбдите (skrito.js) */
+let SKR=null, SKR_ORIG=null;
+const SKR_SRC=['fuel_mm3_hub','rail_bar','rpm','engine_rpm','maf_kgh','air_mg_hub','maf_mg_hub_from_kgh','maf_norm_mg_hub','air_sd_mg_hub'];
+function initSkr(){
+  const outs=SKRITO.OUT.filter(n=>HEAD.includes(n));
+  const ok=HEAD.includes('fuel_mm3_hub')&&outs.length>0;
+  $('skr').classList.toggle('hidden',!ok); if(!ok){ SKR_ORIG=null; return; }
+  SKR_ORIG=outs.map(n=>{ const j=HEAD.indexOf(n); return {j, num:NUM.map(r=>r[j]), str:ROWS.map(r=>r[j])}; });
+  if(!SKR) SKR=SKRITO.panel($('skr'),c=>{ SKR=c; applySkr(); computeOrder(); render(true); });
+  applySkr();
+}
+function applySkr(){
+  if(!SKR_ORIG) return;
+  const src=SKR_SRC.map(n=>[n,HEAD.indexOf(n)]).filter(x=>x[1]>=0);
+  for(let i=0;i<NUM.length;i++){
+    let o=null;
+    if(SKR&&SKR.mode!=='log'){ const r={}; for(const [n,j] of src) r[n]=NUM[i][j]; o=SKRITO.apply(r,SKR,4); }
+    for(const c of SKR_ORIG){
+      const n=HEAD[c.j];
+      if(o&&o[n]!=null){ NUM[i][c.j]=o[n]; ROWS[i][c.j]=String(Math.round(o[n]*1000)/1000); }
+      else { NUM[i][c.j]=c.num[i]; ROWS[i][c.j]=c.str[i]; }
+    }
+  }
 }
 
 function widths(){

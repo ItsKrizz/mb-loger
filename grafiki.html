@@ -62,6 +62,7 @@ th{color:var(--muted);font-weight:600}
     <div class="row" style="margin-top:10px">
       <label>Праг на газта <select id="thr"><option>80</option><option selected>90</option><option>95</option><option>99</option></select> %</label>
       <label>Минимална дължина <select id="mindur"><option>1</option><option selected>1.5</option><option>3</option></select> s</label>
+      <span id="skr" class="row" style="gap:6px"></span>
       <button id="clear">Изчисти</button>
     </div>
     <div class="pulls" id="pulls"><p class="muted">Още няма заредени логове.</p></div>
@@ -84,6 +85,9 @@ th{color:var(--muted);font-weight:600}
       14.5  = стехиометрично съотношение въздух/гориво за дизел
       скрито = 1 + скрито_гориво_% (от NASTROIKI.txt), пълно от skrito_ot_rail_bar и skrito_ot_mm3 нагоре
               (Stage 1: от 1300 bar и 35 mm³; под тях расте плавно от 1200 bar / 30 mm³)
+              Тук може да се смени от „Продължителност“ горе: „както в лога“ = както е записано,
+              „непроменена“ = без скрито (сток или ремап без пипане на продължителността),
+              „променена“ = свои % и прагове. Преизчисляват се реалното гориво, kg/h и ламбдите.
 
 λ норм. (реалистична):  въздух = нормализираният MAF на ECU-то
       mg/ход = kg/h × 1 000 000 / (обороти × 30 × 4 цилиндъра)
@@ -100,6 +104,7 @@ MAF суров / нормализиран: суровият е сигналът 
 </main>
 <div class="tip" id="tip"></div>
 
+<script src="skrito.js"></script>
 <script>
 // ---------- чисти функции (тествани отделно) ----------
 function parseCSV(text){
@@ -188,8 +193,10 @@ const $=id=>document.getElementById(id);
 function addFiles(files){
   const list=[...files].filter(f=>/\.csv$/i.test(f.name));
   let left=list.length; if(!left) return;
-  list.forEach(f=>{ const rd=new FileReader(); rd.onload=()=>{ const p=parseCSV(rd.result); LOGS.push({name:f.name,rows:p.rows.map(derived)}); if(--left===0) rebuild(); }; rd.readAsText(f); });
+  list.forEach(f=>{ const rd=new FileReader(); rd.onload=()=>{ const p=parseCSV(rd.result); LOGS.push({name:f.name,raw:p.rows.map(derived)}); applySkr(); if(--left===0) rebuild(); }; rd.readAsText(f); });
 }
+let SKR=null;
+function applySkr(){ LOGS.forEach(L=>{ L.rows=L.raw.map(r=>SKRITO.apply(r,SKR,CYL)); }); }
 function rebuild(){
   const thr=+$('thr').value, md=+$('mindur').value;
   const box=$('pulls'); box.innerHTML='';
@@ -281,6 +288,9 @@ $('file').onchange=e=>addFiles(e.target.files);
 $('drop').addEventListener('drop',e=>addFiles(e.dataTransfer.files));
 $('tmode').onchange=()=>table(selected()[0]); $('thr').onchange=rebuild; $('mindur').onchange=rebuild;
 $('clear').onclick=()=>{LOGS=[];rebuild();};
+function reSkr(){ const keep=LOGS.map(L=>(L.pulls||[]).map(P=>P.sel)); applySkr(); rebuild();
+  if(keep.some(a=>a.length)){ LOGS.forEach((L,li)=>L.pulls.forEach((P,i)=>{ P.sel=!!(keep[li]&&keep[li][i]); const cb=$(`p_${li}_${i}`); if(cb) cb.checked=P.sel; })); draw(); } }
+SKR=SKRITO.panel($('skr'),c=>{ SKR=c; reSkr(); });
 $('copy').onclick=()=>{ const t=$('table').querySelector('table'); if(!t) return; const txt=[...t.rows].map(r=>[...r.cells].map(c=>c.textContent).join('\t')).join('\n');
   navigator.clipboard.writeText(txt).then(()=>{$('copy').textContent='Копирано';setTimeout(()=>$('copy').textContent='Копирай таблицата',1500);}).catch(()=>{ const rg=document.createRange(); rg.selectNode(t); getSelection().removeAllRanges(); getSelection().addRange(rg); }); };
 window.addEventListener('resize',()=>draw());
