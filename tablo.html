@@ -46,6 +46,7 @@ input[type=number]{width:72px;background:var(--panel2);color:var(--fg);border:1p
     <button class="main" id="bc">Свържи Vgate</button>
     <button id="bd">Демо</button>
     <button id="br">Нулирай върхове</button>
+    <button id="bx">Спри</button>
     <button id="bs">Свали CSV</button>
     <div id="st">Не е свързан.</div>
   </div>
@@ -256,6 +257,7 @@ function allowed(cmd) {
 // пълни UUID-та като текст: Bluefy не приема кратките (числа) и връща грешка „2“
 const SVC = ['0000fff0-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb',
              '000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+let stopping = false;
 let dev, rx, tx, buf = '', waiter = null, running = false, demo = false, plan = [], hdr = '', sess = {}, bad = {};
 
 async function connect() {
@@ -273,7 +275,7 @@ async function connect() {
         filters: [...SVC.map(s => ({services: [s]})), {namePrefix: 'V'}, {namePrefix: 'IOS'}, {namePrefix: 'OBD'}, {namePrefix: 'iCar'}],
         optionalServices: SVC});
     }
-    dev.addEventListener('gattserverdisconnected', () => { running = false; st('Връзката прекъсна.'); });
+    dev.addEventListener('gattserverdisconnected', () => { running = false; if (!stopping) st('Връзката прекъсна. ' + rec.length + ' реда са запазени – „Свали CSV“.'); });
     step = 'свързване с ' + (dev.name || 'адаптера'); st(step + '…');
     const srv = await dev.gatt.connect();
     step = 'търсене на канал за данни'; st(step + '…');
@@ -370,7 +372,7 @@ async function init() {
 
 let rec = [], recCols = [], t0 = 0, lastTP = 0, cnt = 0, lastHz = 0;
 async function loop() {
-  t0 = lastHz = performance.now(); plan = blocks();
+  t0 = lastHz = performance.now(); plan = blocks(); recCols = [];   // нов запис започва с нов хедър в CSV
   while (running) {
     try {
       if (!plan.length) { st('Нищо не е отметнато.'); await new Promise(r => setTimeout(r, 500)); continue; }
@@ -386,8 +388,9 @@ async function loop() {
         lastTP = performance.now();
         for (const e of Object.keys(sess)) { await head(e); await send('3E01', 400); }
       }
-    } catch (e) { st('Грешка: ' + e.message); await new Promise(r => setTimeout(r, 500)); }
+    } catch (e) { if (!running) break; st('Грешка: ' + e.message); await new Promise(r => setTimeout(r, 500)); }
   }
+  st((stopping ? 'Спряно' : 'Връзката прекъсна') + ' · ' + rec.length + ' реда записани. Натисни „Свали CSV“.');
 }
 
 function log() {
@@ -439,6 +442,14 @@ $('bc').onclick = () => { keepAwake(); connect(); };
 $('bd').onclick = () => { keepAwake(); runDemo(); };
 $('br').onclick = () => { pk = {}; Object.values(tiles).forEach(el => el.querySelector('.pk').innerHTML = '&nbsp;'); };
 $('bs').onclick = csv;
+// Спри: спира четенето и прекъсва адаптера, записаното остава за „Свали CSV“
+$('bx').onclick = () => {
+  stopping = true; running = false;
+  try { if (dev && dev.gatt && dev.gatt.connected) dev.gatt.disconnect(); } catch (e) {}
+  if (lock) { try { lock.release(); } catch (e) {} lock = null; }
+  st('Спряно · ' + rec.length + ' реда записани. Натисни „Свали CSV“.');
+  setTimeout(() => { stopping = false; }, 4000);
+};
 $('b_def').onclick = () => { CFG.sel = [...DEFSEL]; CFG.big = [...DEFBIG]; save(); buildSel(); refresh(); };
 $('b_none').onclick = () => { CFG.sel = []; save(); buildSel(); refresh(); };
 buildSel(); buildThr(); refresh();
