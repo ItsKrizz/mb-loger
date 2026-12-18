@@ -253,7 +253,9 @@ function allowed(cmd) {
 }
 
 // ---------- Bluetooth / ELM327 ----------
-const SVC = [0xfff0, 0xffe0, 0x18f0, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+// пълни UUID-та като текст: Bluefy не приема кратките (числа) и връща грешка „2“
+const SVC = ['0000fff0-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb',
+             '000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
 let dev, rx, tx, buf = '', waiter = null, running = false, demo = false, plan = [], hdr = '', sess = {}, bad = {};
 
 async function connect() {
@@ -262,7 +264,15 @@ async function connect() {
   let step = 'избор на адаптер';
   try {
     st('Избери адаптера (Vgate / IOS-Vlink)…');
-    dev = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: SVC});
+    try {
+      dev = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: SVC});
+    } catch (e1) {
+      if (e1 && e1.name === 'NotFoundError') throw e1;   // потребителят е затворил списъка
+      // резервен вариант: търсене по услуги и име (някои браузъри не поддържат acceptAllDevices)
+      dev = await navigator.bluetooth.requestDevice({
+        filters: [...SVC.map(s => ({services: [s]})), {namePrefix: 'V'}, {namePrefix: 'IOS'}, {namePrefix: 'OBD'}, {namePrefix: 'iCar'}],
+        optionalServices: SVC});
+    }
     dev.addEventListener('gattserverdisconnected', () => { running = false; st('Връзката прекъсна.'); });
     step = 'свързване с ' + (dev.name || 'адаптера'); st(step + '…');
     const srv = await dev.gatt.connect();
