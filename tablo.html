@@ -259,28 +259,43 @@ let dev, rx, tx, buf = '', waiter = null, running = false, demo = false, plan = 
 async function connect() {
   if (running) return;
   if (!navigator.bluetooth) { st('Този браузър няма Bluetooth. На iPhone ползвай Bluefy, на Android Chrome.'); return; }
+  let step = 'избор на адаптер';
   try {
-    st('Избери адаптера (IOS-Vlink)…');
+    st('Избери адаптера (Vgate / IOS-Vlink)…');
     dev = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: SVC});
     dev.addEventListener('gattserverdisconnected', () => { running = false; st('Връзката прекъсна.'); });
+    step = 'свързване с ' + (dev.name || 'адаптера'); st(step + '…');
     const srv = await dev.gatt.connect();
+    step = 'търсене на канал за данни'; st(step + '…');
     rx = tx = null;
-    for (const s of await srv.getPrimaryServices()) {
+    // Bluefy понякога не връща всички услуги наведнъж: пробвай всяка поотделно
+    let services = [];
+    for (const u of SVC) { try { services.push(await srv.getPrimaryService(u)); } catch (e) {} }
+    if (!services.length) { try { services = await srv.getPrimaryServices(); } catch (e) {} }
+    const found = [];
+    for (const s of services) {
       let chs; try { chs = await s.getCharacteristics(); } catch (e) { continue; }
+      let r = null, t = null;
       for (const c of chs) {
-        if (!rx && (c.properties.notify || c.properties.indicate)) rx = c;
-        if (!tx && (c.properties.write || c.properties.writeWithoutResponse)) tx = c;
+        if (!r && (c.properties.notify || c.properties.indicate)) r = c;
+        if (!t && (c.properties.write || c.properties.writeWithoutResponse)) t = c;
       }
-      if (rx && tx) break;
+      found.push(String(s.uuid).slice(4, 8));
+      if (r && t) { rx = r; tx = t; break; }   // и двата от една и съща услуга
     }
-    if (!rx || !tx) { st('Не намерих канал за данни на адаптера.'); return; }
+    if (!rx || !tx) { st('Не намерих канал за данни (услуги: ' + (found.join(', ') || 'няма') + ').'); return; }
+    step = 'включване на известията'; st(step + '…');
     await rx.startNotifications();
     rx.addEventListener('characteristicvaluechanged', e => {
       buf += new TextDecoder().decode(e.target.value);
       if (buf.includes('>') && waiter) { const r = buf; buf = ''; const w = waiter; waiter = null; w(r); }
     });
+    step = 'настройка на адаптера';
     await init();
-  } catch (e) { st('Грешка: ' + e.message); }
+  } catch (e) {
+    const why = [e && e.name, e && e.message].filter(Boolean).join(': ') || String(e) || 'без описание';
+    st('Грешка при „' + step + '“: ' + why);
+  }
 }
 
 async function send(cmd, ms = 1500) {
