@@ -38,6 +38,16 @@ legend button{padding:2px 8px;font-size:12px;margin-left:6px}
 .thr label{display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0;font-size:13px;color:var(--muted)}
 input[type=number]{width:72px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px}
 .note{color:var(--muted);font-size:12px;margin-top:12px}
+.bar2{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.bar2 button{padding:7px 10px;font-size:13px}
+.bar2 button.on{border-color:var(--accent);color:var(--accent)}
+select{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-size:13px}
+#err{color:var(--bad);font-size:13px;margin:0 0 8px;white-space:pre-wrap}
+#err:empty{display:none}
+.t .mv{display:none;gap:6px;margin-top:4px}
+.arr .t .mv{display:flex}
+.t .mv button{padding:4px 12px;font-size:15px}
+.arr .t{outline:1px dashed var(--muted)}
 </style>
 </head>
 <body>
@@ -50,14 +60,20 @@ input[type=number]{width:72px;background:var(--panel2);color:var(--fg);border:1p
     <button id="bs">Свали CSV</button>
     <div id="st">Не е свързан.</div>
   </div>
+  <div class="bar2">
+    <select id="eng" title="Двигател"></select>
+    <span id="presets"></span>
+    <button id="barr">Подреди</button>
+  </div>
+  <div id="err"></div>
 
   <div class="grid" id="grid"></div>
-  <div class="info">Докосни плочка, за да стане голяма или малка.</div>
+  <div class="info">Докосни плочка, за да стане голяма или малка. „Подреди“ показва стрелки за местене. Всяка промяна се пази като „Моя“.</div>
 
   <details id="dsel">
     <summary>Какво да чете (отметки)</summary>
     <div class="info" id="cost"></div>
-    <div><button id="b_def">По подразбиране</button> <button id="b_none">Махни всички</button></div>
+    <div><button id="b_def">Основно</button> <button id="b_none">Махни всички</button></div>
     <div id="sel"></div>
   </details>
 
@@ -68,6 +84,10 @@ input[type=number]{width:72px;background:var(--panel2);color:var(--fg);border:1p
       <label>Скрито гориво % <input id="c_skr" type="number" step="0.5"></label>
       <label>от рейл bar <input id="c_skr_rail" type="number" step="100"></label>
       <label>от mm³ <input id="c_skr_mm3" type="number" step="5"></label>
+    </div>
+    <div class="thr">
+      <label>Предавателно число на моста <input id="c_axle" type="number" step="0.01"></label>
+      <label>Обиколка на гумата, m <input id="c_tyre" type="number" step="0.01"></label>
     </div>
     <div class="note">Скрито гориво: 0 за файл без промяна на продължителността. Същата сметка като NASTROIKI.txt в логера.</div>
   </details>
@@ -83,25 +103,98 @@ input[type=number]{width:72px;background:var(--panel2);color:var(--fg);border:1p
 <script>
 'use strict';
 const RAW = [{"k":"air_mg_hub","n":"Въздух (ECU)","u":"mg/ход","g":"Въздух","e":"m","b":3,"bit":16,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"iat_T1_C","n":"Въздух на входа T1","u":"°C","g":"Температури","e":"m","b":3,"bit":32,"len":16,"mul":0.1,"off":-273.14,"s":false},{"k":"air_des_mg_hub","n":"Желан въздух","u":"mg/ход","g":"Въздух","e":"m","b":3,"bit":48,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"pedal_pct","n":"Педал","u":"%","g":"Основни","e":"m","b":3,"bit":64,"len":16,"mul":0.012207031,"off":0.0,"s":false},{"k":"atm_hPa","n":"Атмосферно","u":"hPa","g":"Турбо","e":"m","b":3,"bit":112,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"vnt_pct","n":"VNT","u":"%","g":"Турбо","e":"m","b":3,"bit":128,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"boost_hPa","n":"Буст абсолютен","u":"hPa","g":"Турбо","e":"m","b":3,"bit":144,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"coolant_C","n":"Антифриз","u":"°C","g":"Температури","e":"m","b":3,"bit":160,"len":16,"mul":0.1,"off":-273.14,"s":false},{"k":"egr_pct","n":"EGR","u":"%","g":"Въздух","e":"m","b":3,"bit":176,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"rpm","n":"Обороти","u":"об/мин","g":"Основни","e":"m","b":3,"bit":192,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"fuel_temp_C","n":"Гориво - температура","u":"°C","g":"Температури","e":"m","b":3,"bit":208,"len":16,"mul":0.1,"off":-273.14,"s":false},{"k":"charge_T2_C","n":"След интеркулера T2","u":"°C","g":"Температури","e":"m","b":3,"bit":232,"len":16,"mul":0.1,"off":-273.14,"s":false},{"k":"fuel_mm3_hub","n":"Гориво (ECU)","u":"mm³","g":"Гориво","e":"m","b":3,"bit":248,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"p1_hPa","n":"Налягане преди турбото p1","u":"hPa","g":"Турбо","e":"m","b":3,"bit":264,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"meter_unit_pct","n":"Дозиращ клапан","u":"%","g":"Рейл и помпа","e":"m","b":3,"bit":280,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"oil_temp_C","n":"Масло","u":"°C","g":"Температури","e":"m","b":3,"bit":328,"len":16,"mul":0.1,"off":-273.14,"s":false},{"k":"boost_des_hPa","n":"Буст желан абсолютен","u":"hPa","g":"Турбо","e":"m","b":3,"bit":344,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"prv_pct","n":"Клапан за налягане PRV","u":"%","g":"Рейл и помпа","e":"m","b":3,"bit":360,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"rail_des_bar","n":"Рейл желан","u":"bar","g":"Рейл и помпа","e":"m","b":3,"bit":376,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"rail_bar","n":"Рейл","u":"bar","g":"Рейл и помпа","e":"m","b":3,"bit":392,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"throttle_pct","n":"Дросел","u":"%","g":"Въздух","e":"m","b":3,"bit":408,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"swirl_pct","n":"Swirl","u":"%","g":"Въздух","e":"m","b":3,"bit":424,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"gear_info","n":"Предавка (ECU)","u":"","g":"Основни","e":"m","b":5,"bit":80,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"speed_kmh","n":"Скорост","u":"km/h","g":"Основни","e":"m","b":5,"bit":136,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"maf_kgh","n":"MAF сурово","u":"kg/h","g":"Въздух","e":"m","b":19,"bit":128,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"air_cyl_mg_hub","n":"Въздух в цилиндъра","u":"mg/ход","g":"Въздух","e":"m","b":19,"bit":144,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"maf_norm_kgh","n":"MAF нормализиран","u":"kg/h","g":"Въздух","e":"m","b":19,"bit":80,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"nm_driver_wish_raw","n":"Момент от педала","u":"Nm","g":"Момент","e":"m","b":12,"bit":16,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"battery_mV","n":"Акумулатор","u":"mV","g":"Основни","e":"m","b":12,"bit":112,"len":16,"mul":4.8875856,"off":0.0,"s":false},{"k":"nm_engine_out","n":"Момент на изхода","u":"Nm","g":"Момент","e":"m","b":34,"bit":112,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"nm_inner_actual","n":"Вътрешен момент","u":"Nm","g":"Момент","e":"m","b":34,"bit":128,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"nm_limit_smallest","n":"Най-ниско ограничение","u":"Nm","g":"Момент","e":"m","b":34,"bit":144,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"nm_inner_desired","n":"Вътрешен момент желан","u":"Nm","g":"Момент","e":"m","b":34,"bit":160,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"nm_limit","n":"Ограничение на момента","u":"Nm","g":"Момент","e":"m","b":34,"bit":208,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"nm_gearbox_in","n":"Момент към кутията","u":"Nm","g":"Момент","e":"m","b":30,"bit":120,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"nm_gearbox_in_max","n":"Макс. момент към кутията","u":"Nm","g":"Момент","e":"m","b":30,"bit":136,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"cyl1_rpm","n":"Неравномерност цил. 1","u":"об/мин","g":"Дюзи и цилиндри","e":"m","b":6,"bit":64,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"cyl2_rpm","n":"Неравномерност цил. 2","u":"об/мин","g":"Дюзи и цилиндри","e":"m","b":6,"bit":80,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"cyl3_rpm","n":"Неравномерност цил. 3","u":"об/мин","g":"Дюзи и цилиндри","e":"m","b":6,"bit":96,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"cyl4_rpm","n":"Неравномерност цил. 4","u":"об/мин","g":"Дюзи и цилиндри","e":"m","b":6,"bit":112,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"cyl1_corr_mm3","n":"Корекция дюза 1","u":"mm³","g":"Дюзи и цилиндри","e":"m","b":6,"bit":160,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"cyl2_corr_mm3","n":"Корекция дюза 2","u":"mm³","g":"Дюзи и цилиндри","e":"m","b":6,"bit":176,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"cyl3_corr_mm3","n":"Корекция дюза 3","u":"mm³","g":"Дюзи и цилиндри","e":"m","b":6,"bit":192,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"cyl4_corr_mm3","n":"Корекция дюза 4","u":"mm³","g":"Дюзи и цилиндри","e":"m","b":6,"bit":208,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"thermal_limit_mm3","n":"Термична защита (гориво)","u":"mm³","g":"Гориво","e":"m","b":50,"bit":104,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"fuel_lph","n":"Разход","u":"l/h","g":"Гориво","e":"m","b":31,"bit":96,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"soi_main_deg","n":"Начало на впръскване","u":"°","g":"Впръскване","e":"m","b":68,"bit":32,"len":16,"mul":0.023437481,"off":0.0,"s":true},{"k":"soi_corr_deg","n":"Корекция на началото","u":"°","g":"Впръскване","e":"m","b":68,"bit":48,"len":16,"mul":0.023437481,"off":0.0,"s":true},{"k":"pilot1_corr_deg","n":"Корекция предвпръскване 1","u":"°","g":"Впръскване","e":"m","b":68,"bit":112,"len":16,"mul":0.023437481,"off":0.0,"s":true},{"k":"inj_main_us","n":"Продължителност основно","u":"µs","g":"Впръскване","e":"m","b":13,"bit":72,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"inj_pilot1_us","n":"Продължителност пилот 1","u":"µs","g":"Впръскване","e":"m","b":13,"bit":88,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"inj_pilot2_us","n":"Продължителност пилот 2","u":"µs","g":"Впръскване","e":"m","b":13,"bit":104,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"cat_temp_model_C","n":"Температура на катализатора - МОДЕЛ, не датчик","u":"°C","g":"Температури","e":"m","b":28,"bit":88,"len":16,"mul":0.1,"off":-273.14,"s":false},{"k":"coolant_rise_C","n":"Загряване на водата от палене","u":"°C","g":"Температури","e":"m","b":28,"bit":104,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"total_corr","n":"Общ корекционен коефициент","u":"","g":"Дюзи и цилиндри","e":"m","b":29,"bit":48,"len":16,"mul":0.00012207031,"off":0.0,"s":true},{"k":"cold_chamber_corr_pct","n":"Корекция за студен цилиндър","u":"%","g":"Дюзи и цилиндри","e":"m","b":29,"bit":80,"len":16,"mul":0.012207031,"off":0.0,"s":true},{"k":"misfire_status","n":"Прекъсвания (статус)","u":"","g":"Дюзи и цилиндри","e":"m","b":29,"bit":96,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"gearbox_out_nm","n":"Момент на изхода на кутията","u":"Nm","g":"Момент","e":"m","b":30,"bit":40,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"drivetrain_req_nm","n":"Искан момент от трансмисията","u":"Nm","g":"Момент","e":"m","b":30,"bit":72,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"gearbox_in_wish_nm","n":"Искан момент към кутията (педал)","u":"Nm","g":"Момент","e":"m","b":31,"bit":32,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"drive_max_nm","n":"Максимално възможен момент на изхода","u":"Nm","g":"Момент","e":"m","b":31,"bit":64,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"ambient_C","n":"Външна температура","u":"°C","g":"Температури","e":"m","b":47,"bit":24,"len":16,"mul":0.1,"off":-273.14,"s":false},{"k":"balance_out_mm3","n":"Изравняване на горивото - изход","u":"mm³","g":"Гориво","e":"m","b":53,"bit":16,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"cyl_corr_I_mm3","n":"Корекция по цилиндър (интегрална)","u":"mm³","g":"Гориво","e":"m","b":53,"bit":32,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"q_max_allowed_mm3","n":"Максимално позволено гориво","u":"mm³","g":"Гориво","e":"m","b":53,"bit":96,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"fuel_density","n":"Плътност на горивото (kg/m3)","u":"kg/m³","g":"Гориво","e":"m","b":53,"bit":112,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"system_temp_C","n":"Температура на горивната система","u":"°C","g":"Гориво","e":"m","b":53,"bit":136,"len":16,"mul":0.1,"off":-273.14,"s":false},{"k":"eff_corr","n":"Корекция на к.п.д.","u":"","g":"Гориво","e":"m","b":54,"bit":16,"len":16,"mul":0.00012207031,"off":0.0,"s":true},{"k":"q_actual_mm3","n":"Гориво - текущо","u":"mm³","g":"Гориво","e":"m","b":54,"bit":32,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"q_wish_mm3","n":"Гориво - искано от педала","u":"mm³","g":"Гориво","e":"m","b":54,"bit":48,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"q_raw_air_mm3","n":"Гориво - сурово (към въздушната система)","u":"mm³","g":"Гориво","e":"m","b":54,"bit":64,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"q_setpoint_mm3","n":"Гориво - след всички ограничения","u":"mm³","g":"Гориво","e":"m","b":54,"bit":80,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"nm_backcalc","n":"Момент, сметнат обратно от горивото","u":"Nm","g":"Гориво","e":"m","b":54,"bit":112,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"nm_limit_now","n":"Текущо ограничение на момента","u":"Nm","g":"Гориво","e":"m","b":54,"bit":128,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"odometer_km","n":"Километраж","u":"km","g":"Гориво","e":"m","b":54,"bit":144,"len":16,"mul":2.0,"off":0.0,"s":false},{"k":"engine_off_min","n":"Колко време е стоял изгасен","u":"min","g":"Момент","e":"m","b":60,"bit":72,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"ac_nm","n":"Момент на климатика","u":"Nm","g":"Момент","e":"m","b":60,"bit":88,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"gear_limit_hi","n":"Горна граница на предавката","u":"","g":"Момент","e":"m","b":61,"bit":120,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"gear_limit_lo","n":"Долна граница на предавката","u":"","g":"Момент","e":"m","b":61,"bit":128,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"gear_ratio","n":"Предавателно число (по ECU)","u":"","g":"Момент","e":"m","b":62,"bit":24,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"first_gear_launch","n":"Потегляне на 1-ва","u":"","g":"Момент","e":"m","b":62,"bit":56,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_nm_reduce","n":"С колко кутията реже момента","u":"Nm","g":"Момент","e":"m","b":63,"bit":16,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"gearbox_loss_nm","n":"Загуби в кутията","u":"Nm","g":"Момент","e":"m","b":63,"bit":32,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"egs_nm_increase","n":"С колко кутията иска повече момент","u":"Nm","g":"Момент","e":"m","b":63,"bit":48,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"egs_nm_max","n":"Максимум, който кутията позволява","u":"Nm","g":"Момент","e":"m","b":63,"bit":64,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"glow_power_pct","n":"Мощност на свещите","u":"%","g":"Момент","e":"m","b":63,"bit":112,"len":16,"mul":0.012207031,"off":0.0,"s":false},{"k":"glow_state","n":"Състояние на свещите","u":"","g":"Рейл и помпа","e":"m","b":64,"bit":16,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"q_limit_pump_mm3","n":"Колко гориво позволява помпата (ГНП)","u":"mm³","g":"Рейл и помпа","e":"m","b":64,"bit":64,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"nm_pump","n":"Момент, който помпата взима","u":"Nm","g":"Рейл и помпа","e":"m","b":64,"bit":80,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"q_sp_no_balance_mm3","n":"Гориво без изравняването по цилиндри","u":"mm³","g":"Дюзи и цилиндри","e":"m","b":74,"bit":48,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"inj_main_us_b","n":"Продължителност основно впръскване","u":"µs","g":"Дюзи и цилиндри","e":"m","b":74,"bit":112,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"inj_pilot1_us_b","n":"Продължителност предвпръскване 1","u":"µs","g":"Дюзи и цилиндри","e":"m","b":74,"bit":128,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"inj_pilot2_us_b","n":"Предвпръскване 2","u":"µs","g":"Дюзи и цилиндри","e":"m","b":75,"bit":16,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"inj_post1_us","n":"Следвпръскване 1","u":"µs","g":"Дюзи и цилиндри","e":"m","b":75,"bit":32,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"inj_post2_us","n":"Следвпръскване 2","u":"µs","g":"Дюзи и цилиндри","e":"m","b":75,"bit":48,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"cylspd1","n":"Обороти цилиндър 1","u":"об/мин","g":"Дюзи и цилиндри","e":"m","b":75,"bit":80,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"cylspd2","n":"Обороти цилиндър 2","u":"об/мин","g":"Дюзи и цилиндри","e":"m","b":75,"bit":96,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"cylspd3","n":"Обороти цилиндър 3","u":"об/мин","g":"Дюзи и цилиндри","e":"m","b":75,"bit":112,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"cylspd4","n":"Обороти цилиндър 4","u":"об/мин","g":"Дюзи и цилиндри","e":"m","b":75,"bit":128,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"fbc_cyl1_mm3","n":"Корекция цилиндър 1","u":"mm³","g":"Дюзи и цилиндри","e":"m","b":76,"bit":16,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"fbc_cyl2_mm3","n":"Корекция цилиндър 2","u":"mm³","g":"Дюзи и цилиндри","e":"m","b":76,"bit":32,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"fbc_cyl3_mm3","n":"Корекция цилиндър 3","u":"mm³","g":"Дюзи и цилиндри","e":"m","b":76,"bit":48,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"fbc_cyl4_mm3","n":"Корекция цилиндър 4","u":"mm³","g":"Дюзи и цилиндри","e":"m","b":76,"bit":64,"len":16,"mul":0.01,"off":0.0,"s":true},{"k":"cyl1_err","n":"Грешки цилиндър 1","u":"","g":"Дюзи и цилиндри","e":"m","b":77,"bit":16,"len":32,"mul":1.0,"off":0.0,"s":false},{"k":"cyl2_err","n":"Грешки цилиндър 2","u":"","g":"Дюзи и цилиндри","e":"m","b":77,"bit":48,"len":32,"mul":1.0,"off":0.0,"s":false},{"k":"cyl3_err","n":"Грешки цилиндър 3","u":"","g":"Дюзи и цилиндри","e":"m","b":77,"bit":80,"len":32,"mul":1.0,"off":0.0,"s":false},{"k":"cyl4_err","n":"Грешки цилиндър 4","u":"","g":"Дюзи и цилиндри","e":"m","b":77,"bit":112,"len":32,"mul":1.0,"off":0.0,"s":false},{"k":"intake_p_filt_hPa","n":"Налягане в колектора (филтрирано)","u":"hPa","g":"Дюзи и цилиндри","e":"m","b":77,"bit":256,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"idle_stability","n":"Стабилност на празния ход","u":"","g":"Температури","e":"m","b":79,"bit":16,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"idle_ctrl_nm","n":"Регулатор на празния ход (Nm)","u":"Nm","g":"Температури","e":"m","b":79,"bit":40,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"oil_level_mm","n":"Ниво на маслото (mm)","u":"mm","g":"Температури","e":"m","b":79,"bit":72,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"oil_temp_sensor_C","n":"Температура масло (датчик за нивото)","u":"°C","g":"Температури","e":"m","b":79,"bit":104,"len":16,"mul":0.1,"off":-273.14,"s":false},{"k":"oil_quality","n":"Качество на маслото","u":"","g":"Температури","e":"m","b":79,"bit":120,"len":16,"mul":0.00390625,"off":0.0,"s":false},{"k":"meter_duty_sp_pct","n":"Дозиращ вентил - желан","u":"%","g":"Рейл и помпа","e":"m","b":80,"bit":16,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"meter_current_mA","n":"Дозиращ вентил - реален ток","u":"mA","g":"Рейл и помпа","e":"m","b":80,"bit":32,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"meter_current_sp_mA","n":"Дозиращ вентил - желан ток","u":"mA","g":"Рейл и помпа","e":"m","b":80,"bit":64,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"boost_ctrl_sp_hPa","n":"Желан буст в регулатора","u":"hPa","g":"Турбо","e":"m","b":82,"bit":80,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"boost_ctrl_error_hPa","n":"Разлика желан-реален буст (+ = недостиг)","u":"hPa","g":"Турбо","e":"m","b":82,"bit":96,"len":16,"mul":1.0,"off":0.0,"s":true},{"k":"boost_ctrl_act_hPa","n":"Реален буст в регулатора","u":"hPa","g":"Турбо","e":"m","b":82,"bit":112,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"boost_sp_fuel_mm3","n":"Гориво, по което се избира желаният буст","u":"mm³","g":"Турбо","e":"m","b":82,"bit":144,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"vnt_out_pct","n":"Крайна команда към VNT","u":"%","g":"Турбо","e":"m","b":82,"bit":160,"len":16,"mul":0.012207031,"off":0.0,"s":false},{"k":"vnt_base_pct","n":"VNT основа от картата (feed-forward)","u":"%","g":"Турбо","e":"m","b":83,"bit":32,"len":16,"mul":0.012207031,"off":0.0,"s":true},{"k":"vnt_ctrl_out_pct","n":"VNT изход на регулатора (основа + корекция, след ограничението)","u":"%","g":"Турбо","e":"m","b":83,"bit":48,"len":16,"mul":0.012207031,"off":0.0,"s":true},{"k":"prv_duty_pct","n":"Вентил за налягане - изход","u":"%","g":"Рейл и помпа","e":"m","b":84,"bit":24,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"prv_duty_sp_pct","n":"Вентил за налягане - желан","u":"%","g":"Рейл и помпа","e":"m","b":84,"bit":40,"len":16,"mul":0.01,"off":0.0,"s":false},{"k":"prv_current_mA","n":"Вентил за налягане - реален ток","u":"mA","g":"Рейл и помпа","e":"m","b":84,"bit":56,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"rail_raw_mV","n":"Датчик на рейла (mV)","u":"mV","g":"Рейл и помпа","e":"m","b":90,"bit":16,"len":16,"mul":4.8875856,"off":0.0,"s":false},{"k":"pump_aged_flow","n":"Очакван дебит при износена система","u":"mm³/s","g":"Рейл и помпа","e":"m","b":90,"bit":32,"len":16,"mul":10.0,"off":0.0,"s":false},{"k":"pump_flow_sp","n":"Желан дебит на помпата","u":"mm³/s","g":"Рейл и помпа","e":"m","b":90,"bit":48,"len":16,"mul":10.0,"off":0.0,"s":false},{"k":"rail_error_bar","n":"Грешка на рейла (bar)","u":"bar","g":"Рейл и помпа","e":"m","b":90,"bit":128,"len":16,"mul":0.1,"off":0.0,"s":true},{"k":"prv_cmd_bar","n":"Команда към вентила за налягане","u":"bar","g":"Рейл и помпа","e":"m","b":90,"bit":144,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"rail_sp_bar","n":"Желан рейл","u":"bar","g":"Рейл и помпа","e":"m","b":90,"bit":160,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"rail_sp_max_bar","n":"Максимален желан рейл","u":"bar","g":"Рейл и помпа","e":"m","b":91,"bit":160,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"rail_sp_min_bar","n":"Минимален желан рейл","u":"bar","g":"Рейл и помпа","e":"m","b":92,"bit":16,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"egs_tcc_slip_rpm","n":"Приплъзване преобразувател","u":"об/мин","g":"Кутия 722.6","e":"g","b":48,"bit":16,"len":16,"mul":1.0,"off":0.0,"s":true},{"k":"egs_tcc_slip_des_rpm","n":"Приплъзване желано","u":"об/мин","g":"Кутия 722.6","e":"g","b":48,"bit":32,"len":16,"mul":1.0,"off":0.0,"s":true},{"k":"egs_tcc_pressure_mbar","n":"Налягане блокировка","u":"mbar","g":"Кутия 722.6","e":"g","b":48,"bit":48,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"egs_tcc_status","n":"Блокировка (0 отв. .. 6 затв.)","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":64,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_selector","n":"Лост (код)","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":72,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_program","n":"Програма (0=S 1=W 2=A 3=M)","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":80,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_gear_detect","n":"Разпозната предавка","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":88,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_gear_actual","n":"Текуща предавка","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":96,"len":4,"mul":1.0,"off":0.0,"s":false},{"k":"egs_gear_target","n":"Целева предавка","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":100,"len":4,"mul":1.0,"off":0.0,"s":false},{"k":"egs_oil_temp_raw","n":"Масло кутия (сурово)","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":104,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_engine_nm","n":"Момент двигател (по кутията)","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":112,"len":16,"mul":1.0,"off":0.0,"s":true},{"k":"egs_engine_nm_conv","n":"Момент след преобразувателя","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":128,"len":16,"mul":1.0,"off":0.0,"s":true},{"k":"egs_output_rpm","n":"Обороти изход","u":"об/мин","g":"Кутия 722.6","e":"g","b":48,"bit":144,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"egs_kickdown","n":"Кикдаун","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":160,"len":1,"mul":1,"off":0.0,"s":false},{"k":"egs_protect_bit","n":"Защита на кутията","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":172,"len":1,"mul":1,"off":0.0,"s":false},{"k":"egs_downshift","n":"Смяна надолу","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":176,"len":1,"mul":1,"off":0.0,"s":false},{"k":"egs_upshift","n":"Смяна нагоре","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":177,"len":1,"mul":1,"off":0.0,"s":false},{"k":"egs_tcc_active","n":"Блокировката активна","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":183,"len":1,"mul":1,"off":0.0,"s":false},{"k":"egs_limp_mode","n":"Авариен режим","u":"","g":"Кутия 722.6","e":"g","b":48,"bit":185,"len":1,"mul":1,"off":0.0,"s":false},{"k":"egs_n2_rpm","n":"Обороти N2","u":"об/мин","g":"Кутия 722.6","e":"g","b":49,"bit":16,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"egs_n3_rpm","n":"Обороти N3","u":"об/мин","g":"Кутия 722.6","e":"g","b":49,"bit":32,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"egs_turbine_rpm","n":"Обороти турбина","u":"об/мин","g":"Кутия 722.6","e":"g","b":49,"bit":48,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"egs_engine_rpm","n":"Обороти двигател (кутия)","u":"об/мин","g":"Кутия 722.6","e":"g","b":49,"bit":64,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"egs_speed_rear_kmh","n":"Скорост задни колела","u":"km/h","g":"Кутия 722.6","e":"g","b":49,"bit":144,"len":16,"mul":0.1,"off":0.0,"s":false},{"k":"egs_pedal_raw","n":"Педал (кутия)","u":"","g":"Кутия 722.6","e":"g","b":50,"bit":16,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_slope","n":"Наклон","u":"","g":"Кутия 722.6","e":"g","b":50,"bit":64,"len":16,"mul":0.001,"off":0.0,"s":true},{"k":"egs_gear_min","n":"Мин. разрешена предавка","u":"","g":"Кутия 722.6","e":"g","b":50,"bit":96,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_gear_max","n":"Макс. разрешена предавка","u":"","g":"Кутия 722.6","e":"g","b":50,"bit":104,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_shift_pressure_mbar","n":"Налягане смяна","u":"mbar","g":"Кутия 722.6","e":"g","b":51,"bit":32,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"egs_mod_pressure_mbar","n":"Модулиращо налягане","u":"mbar","g":"Кутия 722.6","e":"g","b":51,"bit":48,"len":16,"mul":1.0,"off":0.0,"s":false},{"k":"egs_tcc_duty","n":"Блокировка - сигнал","u":"","g":"Кутия 722.6","e":"g","b":51,"bit":128,"len":8,"mul":1.0,"off":0.0,"s":false},{"k":"egs_bat_V","n":"Напрежение (кутия)","u":"V","g":"Кутия 722.6","e":"g","b":52,"bit":16,"len":16,"mul":0.025,"off":0.0,"s":false},{"k":"egs_sensor_supply_V","n":"Захранване датчици","u":"V","g":"Кутия 722.6","e":"g","b":52,"bit":48,"len":16,"mul":0.0075,"off":0.0,"s":false},{"k":"egs_valve_supply_V","n":"Захранване клапани","u":"V","g":"Кутия 722.6","e":"g","b":52,"bit":64,"len":16,"mul":0.025,"off":0.0,"s":false}];
+// CR4 (OM642 V6): от cr4.cbf, същите дефиниции като ml_logger.py (байт от 61 xx, бит в байта)
+const RAW_CR4 = [
+  // ключ, име, мярка, група, блок, байт, дължина, множител, константа, със знак, ECU (m/g), бит в байта
+  ['egr_pct', 'EGR', '%', 'Въздух', 3, 2, 16, 0.01, 0, 1], ['fuel_mm3_hub', 'Гориво (ECU)', 'mm³', 'Гориво', 3, 4, 16, 0.01, 0, 1],
+  ['p1_hPa', 'Налягане преди турбото p1', 'hPa', 'Турбо', 3, 6, 16, 1, 0, 1], ['iat_T1_C', 'Въздух на входа T1', '°C', 'Температури', 3, 8, 16, 0.1, -273.14, 1],
+  ['atm_hPa', 'Атмосферно', 'hPa', 'Турбо', 3, 10, 16, 1, 0, 1], ['throttle_pct', 'Дросел', '%', 'Въздух', 3, 12, 16, 0.01, 0, 1],
+  ['swirl_pct', 'Swirl', '%', 'Въздух', 3, 14, 16, 0.01, 0, 1], ['boost_hPa', 'Буст абсолютен', 'hPa', 'Турбо', 3, 17, 16, 1, 0, 1],
+  ['boost_des_hPa', 'Буст желан абсолютен', 'hPa', 'Турбо', 3, 19, 16, 1, 0, 1], ['vnt_pct', 'VNT', '%', 'Турбо', 3, 21, 16, 0.01, 0, 1],
+  ['charge_T2_C', 'След интеркулера T2', '°C', 'Температури', 3, 23, 16, 0.1, -273.14, 1], ['air_mg_hub', 'Въздух (ECU)', 'mg/ход', 'Въздух', 3, 25, 16, 0.1, 0, 1],
+  ['air_des_mg_hub', 'Желан въздух', 'mg/ход', 'Въздух', 3, 27, 16, 0.1, 0, 1], ['rpm', 'Обороти', 'об/мин', 'Основни', 3, 29, 16, 1, 0, 1],
+  ['pedal_pct', 'Педал', '%', 'Основни', 3, 31, 16, 0.012207031, 0, 1], ['coolant_C', 'Антифриз', '°C', 'Температури', 3, 37, 16, 0.1, -273.14, 1],
+  ['meter_unit_pct', 'Дозиращ клапан', '%', 'Рейл и помпа', 3, 39, 16, 0.01, 0, 1],
+  ['maf1_kgh', 'MAF 1 (ляв ред)', 'kg/h', 'Въздух', 3, 45, 16, 0.1, 0, 1], ['maf2_kgh', 'MAF 2 (десен ред)', 'kg/h', 'Въздух', 3, 47, 16, 0.1, 0, 1],
+  ['rail_valve_pct', 'Клапан на рейла', '%', 'Рейл и помпа', 5, 6, 16, 0.01, 0, 1], ['speed_kmh', 'Скорост', 'km/h', 'Основни', 5, 8, 16, 0.01, 0, 1],
+  ['gear_info', 'Предавка (ECU)', '', 'Основни', 5, 10, 8, 1, 0, 0], ['fuel_temp_C', 'Гориво - температура', '°C', 'Температури', 5, 11, 16, 0.1, -273.14, 1],
+  ['oil_temp_C', 'Масло', '°C', 'Температури', 5, 19, 16, 0.1, -273.14, 1], ['rail_bar', 'Рейл', 'bar', 'Рейл и помпа', 5, 23, 16, 0.1, 0, 1],
+  ['rail_des_bar', 'Рейл желан', 'bar', 'Рейл и помпа', 5, 25, 16, 0.1, 0, 1],
+  ['p3_hPa', 'Налягане в изпускателния P3', 'hPa', 'Турбо', 8, 2, 16, 1, 0, 1], ['egt_pre_cat_C', 'Газове преди катализатора', '°C', 'Температури', 8, 4, 16, 0.1, -273.14, 1],
+  ['egt_post_cat_C', 'Газове след катализатора', '°C', 'Температури', 8, 6, 16, 0.1, -273.14, 1], ['ambient_C', 'Външна температура', '°C', 'Температури', 8, 14, 16, 0.1, -273.14, 1],
+  ['battery_V', 'Акумулатор', 'V', 'Основни', 8, 16, 16, 0.01955, 0, 1], ['fuel_lp_hPa', 'Гориво ниско налягане', 'hPa', 'Рейл и помпа', 8, 18, 16, 1, 0, 1],
+  ['lambda_pre_cat', 'Ламбда сонда преди катализатора', '', 'Гориво', 8, 26, 16, 0.001, 0, 1], ['lambda_post_cat', 'Ламбда сонда след катализатора', '', 'Гориво', 8, 28, 16, 0.001, 0, 1],
+  ['oil_quality', 'Качество на маслото', '', 'Температури', 8, 32, 16, 0.00390625, 0, 1], ['oil_level_mm', 'Ниво на маслото', 'mm', 'Температури', 8, 34, 16, 0.1, 0, 1],
+  ['dpf_dp_hPa', 'DPF разлика в налягането', 'hPa', 'Турбо', 8, 38, 16, 1, 0, 1], ['rail_peak_bar', 'Рейл връх', 'bar', 'Рейл и помпа', 8, 46, 16, 0.1, 0, 1],
+  ['ecu_temp_C', 'Температура на ECU', '°C', 'Температури', 8, 52, 16, 0.1, -273.14, 1],
+  ...[1, 2, 3, 4, 5, 6].map(i => ['cyl_rpm_' + i, 'Неравномерност ' + i, 'об/мин', 'Дюзи и цилиндри', 6, 6 + 2 * i, 16, 1, 0, 1]),
+  ...[1, 2, 3, 4, 5, 6].map(i => ['fbc_' + i + '_mm3', 'Корекция дюза ' + i, 'mm³', 'Дюзи и цилиндри', 6, 18 + 2 * i, 16, 0.01, 0, 1]),
+  // кутия 722.9 (VGSNAG2-3.CBF), адрес 7E1
+  ['egs_tcc_slip_rpm', 'Приплъзване преобразувател', 'об/мин', 'Кутия 722.9', 0x30, 2, 16, 1, 0, 0, 'g'],
+  ['egs_tcc_status', 'Блокировка (0 отв. .. 6 затв.)', '', 'Кутия 722.9', 0x30, 8, 8, 1, 0, 0, 'g'],
+  ['egs_selector', 'Лост (код)', '', 'Кутия 722.9', 0x30, 9, 8, 1, 0, 0, 'g'], ['egs_program', 'Програма (0=S 1=C 2=A 3=M)', '', 'Кутия 722.9', 0x30, 10, 8, 1, 0, 0, 'g'],
+  ['egs_gear_actual', 'Текуща предавка', '', 'Кутия 722.9', 0x30, 12, 4, 1, 0, 0, 'g', 0], ['egs_gear_target', 'Целева предавка', '', 'Кутия 722.9', 0x30, 12, 4, 1, 0, 0, 'g', 4],
+  ['egs_atf_temp_C', 'Масло кутия', '°C', 'Кутия 722.9', 0x30, 13, 8, 1, -50, 0, 'g'],
+  ['egs_engine_nm', 'Момент двигател (по кутията)', 'Nm', 'Кутия 722.9', 0x30, 14, 16, 1, 0, 1, 'g'], ['egs_engine_nm_conv', 'Момент след преобразувателя', 'Nm', 'Кутия 722.9', 0x30, 16, 16, 1, 0, 1, 'g'],
+  ['egs_output_rpm', 'Обороти изход', 'об/мин', 'Кутия 722.9', 0x31, 4, 16, 1, 0, 0, 'g'], ['egs_turbine_rpm', 'Обороти турбина', 'об/мин', 'Кутия 722.9', 0x31, 6, 16, 1, 0, 0, 'g'],
+  ['egs_engine_rpm', 'Обороти двигател (кутия)', 'об/мин', 'Кутия 722.9', 0x31, 8, 16, 1, 0, 0, 'g'],
+  ['egs_speed_rear_kmh', 'Скорост задни колела', 'km/h', 'Кутия 722.9', 0x31, 18, 16, 0.1, 0, 0, 'g'], ['egs_speed_front_kmh', 'Скорост предни колела', 'km/h', 'Кутия 722.9', 0x31, 20, 16, 0.1, 0, 0, 'g'],
+  ...['K1', 'B1', 'B3', 'K3', 'K2', 'B2'].map((c, i) => ['egs_p_' + c + '_mbar', 'Налягане ' + c, 'mbar', 'Кутия 722.9', 0x33, 2 + 2 * i, 16, 1, 0, 0, 'g']),
+  ['egs_p_work_mbar', 'Работно налягане', 'mbar', 'Кутия 722.9', 0x33, 14, 16, 1, 0, 0, 'g'], ['egs_p_tcc_mbar', 'Налягане блокировка', 'mbar', 'Кутия 722.9', 0x33, 16, 16, 1, 0, 0, 'g'],
+  ['egs_bat_V', 'Напрежение (кутия)', 'V', 'Кутия 722.9', 0x34, 2, 16, 0.025, 0, 0, 'g'],
+].map(([k, n, u, g, b, byte, len, mul, off, s, e = 'm', bit0 = 0]) => ({k, n, u, g, e, b, bit: byte * 8 + bit0, len, mul, off, s: !!s}));
+
+const R6226 = [3.932, 2.408, 1.486, 1.000, 0.830], R7229 = [4.377, 2.859, 1.921, 1.368, 1.000, 0.820, 0.728];
+const ENGINES = {
+  om646: {n: 'OM646 · 4 цил. · CR3', ecu: 'cr3', cyl: 4, cc: 2148, ratios: R6226, axle: 2.870, tyre: 1.99},
+  om647: {n: 'OM647 · 5 цил. · CR3 (непроверено)', ecu: 'cr3', cyl: 5, cc: 2685, ratios: R6226, axle: 2.650, tyre: 2.03},
+  om648: {n: 'OM648 · 6 цил. · CR3 (непроверено)', ecu: 'cr3', cyl: 6, cc: 3222, ratios: R6226, axle: 2.650, tyre: 2.03},
+  om642: {n: 'OM642 · V6 · CR4 (непроверено)', ecu: 'cr4', cyl: 6, cc: 2987, ratios: R7229, axle: 3.450, tyre: 2.33},
+};
 const $ = id => document.getElementById(id);
 const st = t => $('st').textContent = t;
-const STROKES = 120, CYL_M3 = 2148e-6 / 4, VE = 0.92;
-const RATIOS = [3.932, 2.408, 1.486, 1.000, 0.830], AXLE = 2.870, TYRE = 1.99;
+const VE = 0.92;
+let ENGK = 'om646', RAWA = RAW, STROKES = 120, CYL_M3 = 2148e-6 / 4, RATIOS = R6226, AXLE = 2.870, TYRE = 1.99;
+const NEG = {0x10: 'общ отказ', 0x11: 'услугата не се поддържа', 0x12: 'блокът не се поддържа', 0x22: 'условията не са изпълнени',
+             0x31: 'извън обхват', 0x33: 'иска достъп (security)', 0x78: 'чака', 0x80: 'не в тази сесия'};
+const hx = n => n.toString(16).toUpperCase().padStart(2, '0');
+const errText = e => [e && e.name, e && e.message].filter(Boolean).join(': ') || (e != null && String(e)) || 'без описание';
+const why = r => r && r.neg != null ? `отказ 7F ${hx(r.neg)} (${NEG[r.neg] || '?'})`
+  : 'няма отговор' + (r && r.none ? ' – адаптерът върна: ' + r.none.slice(0, 60) : '');
+let errs = {};
+function setErr(id, t) { if (t) errs[id] = t; else delete errs[id]; $('err').textContent = Object.values(errs).join('\n'); }
 
 // ---------- настройки ----------
 const DEFSEL = ['eoi_deg_atdc', 'boost_rel_bar', 'fuel_real_mm3_hub', 'lambda_ecu', 'boost_des_rel_bar', 'rpm', 'rail_bar', 'charge_T2_C', 'coolant_C', 'vnt_pct'];
 const DEFBIG = ['eoi_deg_atdc', 'boost_rel_bar', 'fuel_real_mm3_hub', 'lambda_ecu'];
+// готови пресети: ключовете, които ги няма за избрания двигател, просто се пропускат
+const PRESETS = [
+  {id: 'osn', n: 'Основно', big: 4, sel: ['eoi_deg_atdc', 'boost_rel_bar', 'fuel_real_mm3_hub', 'lambda_maf', 'lambda_pre_cat', 'boost_des_rel_bar', 'rpm', 'rail_bar', 'charge_T2_C', 'coolant_C', 'vnt_pct', 'egt_pre_cat_C']},
+  {id: 'turbo', n: 'Турбо', big: 2, sel: ['boost_rel_bar', 'boost_des_rel_bar', 'vnt_pct', 'vnt_base_pct', 'rpm', 'pedal_pct', 'atm_hPa', 'p1_hPa', 'p3_hPa', 'charge_T2_C', 'fuel_mm3_hub']},
+  {id: 'gorivo', n: 'Гориво и ламбда', big: 2, sel: ['fuel_real_mm3_hub', 'lambda_maf', 'lambda_pre_cat', 'lambda_ecu', 'q_wish_mm3', 'q_setpoint_mm3', 'air_mg_hub', 'maf_mg_hub_from_kgh', 'rail_bar', 'rail_des_bar', 'rpm', 'pedal_pct']},
+  {id: 'vpr', n: 'Впръскване', big: 2, sel: ['eoi_deg_atdc', 'soi_main_deg', 'inj_main_deg', 'inj_main_us', 'rail_bar', 'fuel_real_mm3_hub', 'rpm']},
+  {id: 'temp', n: 'Температури', big: 2, sel: ['coolant_C', 'oil_temp_C', 'charge_T2_C', 'iat_T1_C', 'fuel_temp_C', 'ambient_C', 'egt_pre_cat_C', 'egt_post_cat_C', 'cat_temp_model_C', 'egs_atf_temp_C', 'oil_level_mm']},
+  {id: 'analiz', n: 'За анализ', big: 2, sel: ['rpm', 'pedal_pct', 'speed_kmh', 'gear_calc', 'boost_hPa', 'boost_des_hPa', 'atm_hPa', 'vnt_pct', 'vnt_base_pct', 'fuel_mm3_hub', 'rail_bar', 'rail_des_bar', 'maf_kgh', 'air_mg_hub', 'charge_T2_C', 'lambda_maf', 'lambda_pre_cat', 'eoi_deg_atdc']},
+  {id: 'dyuzi', n: 'Дюзи (празен ход)', big: 0, sel: ['rpm', 'coolant_C', 'fbc_cyl1_mm3', 'fbc_cyl2_mm3', 'fbc_cyl3_mm3', 'fbc_cyl4_mm3', 'cyl1_rpm', 'cyl2_rpm', 'cyl3_rpm', 'cyl4_rpm',
+    'fbc_1_mm3', 'fbc_2_mm3', 'fbc_3_mm3', 'fbc_4_mm3', 'fbc_5_mm3', 'fbc_6_mm3', 'cyl_rpm_1', 'cyl_rpm_2', 'cyl_rpm_3', 'cyl_rpm_4', 'cyl_rpm_5', 'cyl_rpm_6']},
+  {id: 'kutia', n: 'Кутия', big: 2, sel: ['egs_gear_actual', 'egs_tcc_slip_rpm', 'rpm', 'speed_kmh', 'egs_gear_target', 'egs_tcc_status', 'egs_turbine_rpm', 'egs_output_rpm', 'egs_atf_temp_C', 'egs_oil_temp_raw', 'egs_p_work_mbar', 'pedal_pct']},
+];
 const THR = {   // ключ: [жълто, червено, ниско = лошо]
   eoi_deg_atdc: [20, 22], boost_rel_bar: [1.55, 1.65], lambda_ecu: [1.25, 1.15, 1], lambda_norm: [1.25, 1.15, 1], lambda_sd: [1.25, 1.15, 1], lambda_maf: [1.25, 1.15, 1],
+  lambda_pre_cat: [1.25, 1.15, 1], egt_pre_cat_C: [700, 780],
   coolant_C: [105, 110], charge_T2_C: [60, 70], oil_temp_C: [125, 135], rail_bar: [1750, 1800], cat_temp_model_C: [650, 750]
 };
-const CFG = Object.assign({sel: DEFSEL, big: DEFBIG, thr: {}, skr: 0, skr_rail: 1300, skr_mm3: 35}, JSON.parse(localStorage.getItem('tablo2') || '{}'));
+const CFG = Object.assign({sel: DEFSEL, big: DEFBIG, thr: {}, skr: 0, skr_rail: 1300, skr_mm3: 35, eng: 'auto', detected: 'om646', preset: null, custom: null, axle: null, tyre: null},
+                         JSON.parse(localStorage.getItem('tablo2') || '{}'));
+if (!CFG.custom) CFG.custom = {sel: [...CFG.sel], big: [...CFG.big]};   // досегашната подредба става „Моя“
+if (!CFG.preset) CFG.preset = 'custom';
 const save = () => localStorage.setItem('tablo2', JSON.stringify(CFG));
 const thr = k => CFG.thr[k] || THR[k];
 
 // ---------- изчислени (същите формули като mb_logger.py) ----------
 const hid = (q, r) => { const kr = Math.min(Math.max(((r || 0) - (CFG.skr_rail - 100)) / 100, 0), 1), kq = Math.min(Math.max(((q || 0) - (CFG.skr_mm3 - 5)) / 5, 0), 1); return 1 + CFG.skr / 100 * kr * kq; };
 const lam = (air, q, r) => (air > 0 && q >= 1) ? air / (q * hid(q, r) * 0.835 * 14.5) : NaN;
+const MAFSUM = {k: 'maf_kgh', n: 'MAF общо (двата реда)', u: 'kg/h', d: ['maf1_kgh', 'maf2_kgh'], f: v => v.maf1_kgh + v.maf2_kgh, p: 1};
 const DER = [
   {k: 'boost_rel_bar', n: 'Буст над атмосферното', u: 'bar', d: ['boost_hPa', 'atm_hPa'], f: v => (v.boost_hPa - v.atm_hPa) / 1000, p: 2},
   {k: 'boost_des_rel_bar', n: 'Буст желан над атм.', u: 'bar', d: ['boost_des_hPa', 'atm_hPa'], f: v => (v.boost_des_hPa - v.atm_hPa) / 1000, p: 2},
@@ -123,9 +216,50 @@ const DER = [
     RATIOS.forEach((x, i) => { if (Math.abs(x - r) < Math.abs(RATIOS[b] - r)) b = i; });
     return Math.abs(RATIOS[b] - r) / RATIOS[b] < 0.12 ? b + 1 : NaN; }},
 ];
-const P = {};
-RAW.forEach(p => P[p.k] = p);
-DER.forEach(p => { p.g = 'Изчислени'; p.der = 1; P[p.k] = p; });
+let P = {}, DERA = DER;
+function buildP() {
+  P = {};
+  RAWA.forEach(p => P[p.k] = p);
+  DERA = ENGINES[ENGK].ecu === 'cr4' ? [MAFSUM, ...DER] : DER;
+  DERA.forEach(p => { p.g = 'Изчислени'; p.der = 1; P[p.k] = p; });
+}
+function applyEngine() {
+  ENGK = CFG.eng === 'auto' ? (CFG.detected || 'om646') : CFG.eng;
+  const E = ENGINES[ENGK];
+  RAWA = E.ecu === 'cr4' ? RAW_CR4 : RAW;
+  STROKES = 30 * E.cyl; CYL_M3 = E.cc * 1e-6 / E.cyl; RATIOS = E.ratios;
+  AXLE = CFG.axle || E.axle; TYRE = CFG.tyre || E.tyre;
+  buildP(); cur = {}; age = {}; spread = {}; pk = {}; hist = {};
+}
+// има ли го за този двигател (изчислените - само ако всичко, от което зависят, го има)
+const avail = k => { const p = P[k]; return !!p && (!p.der || p.d.every(avail)); };
+function presetSel(id) {
+  const pr = PRESETS.find(x => x.id === id);
+  const sel = pr.sel.filter(avail);
+  return {sel, big: sel.slice(0, pr.big)};
+}
+function setPreset(id) {
+  const s = id === 'custom' ? CFG.custom : presetSel(id);
+  CFG.sel = [...s.sel]; CFG.big = [...s.big]; CFG.preset = id; pk = {}; hist = {};
+  save(); buildSel(); refresh(); renderPresets();
+}
+function markCustom() {   // всяка ръчна промяна става „Моя“ и се пази
+  CFG.custom = {sel: [...CFG.sel], big: [...CFG.big]}; CFG.preset = 'custom';
+  save(); renderPresets();
+}
+function renderPresets() {
+  const box = $('presets'); box.innerHTML = '';
+  [...PRESETS.map(p => [p.id, p.n]), ['custom', 'Моя']].forEach(([id, n]) => {
+    const b = document.createElement('button'); b.textContent = n; b.className = CFG.preset === id ? 'on' : '';
+    b.onclick = () => setPreset(id); box.appendChild(b);
+  });
+}
+function renderEng() {
+  const s = $('eng');
+  s.innerHTML = `<option value="auto">Двигател: автоматично${CFG.eng === 'auto' ? ' (' + ENGINES[ENGK].n.split(' · ')[0] + ')' : ''}</option>` +
+    Object.entries(ENGINES).map(([k, e]) => `<option value="${k}">${e.n}</option>`).join('');
+  s.value = CFG.eng;
+}
 const prec = p => p.p !== undefined ? p.p : (p.mul >= 1 || p.len < 16 ? 0 : p.mul >= 0.1 ? 1 : 2);
 
 // ---------- кои блокове трябват ----------
@@ -146,18 +280,31 @@ let tiles = {};
 function buildGrid() {
   const g = $('grid'); g.innerHTML = ''; tiles = {};
   CFG.sel.forEach(k => {
-    const p = P[k]; if (!p) return;
+    const p = P[k]; if (!avail(k)) return;
     const el = document.createElement('div');
     el.className = 't' + (CFG.big.includes(k) ? ' big' : '');
-    el.innerHTML = `<div class="n">${p.n}</div><div class="v">–<small>${p.u}</small></div><div class="pk">&nbsp;</div>`;
-    el.onclick = () => { const i = CFG.big.indexOf(k); i < 0 ? CFG.big.push(k) : CFG.big.splice(i, 1); save(); el.classList.toggle('big'); };
+    el.innerHTML = `<div class="n">${p.n}</div><div class="v">–<small>${p.u}</small></div><div class="pk">&nbsp;</div>` +
+      `<div class="mv"><button data-d="-1">◀</button><button data-d="1">▶</button></div>`;
+    el.onclick = () => {
+      if (g.classList.contains('arr')) return;
+      const i = CFG.big.indexOf(k); i < 0 ? CFG.big.push(k) : CFG.big.splice(i, 1); el.classList.toggle('big'); markCustom();
+    };
+    el.querySelectorAll('.mv button').forEach(b => b.onclick = ev => { ev.stopPropagation(); move(k, +b.dataset.d); });
     g.appendChild(el); tiles[k] = el;
   });
 }
+function move(k, d) {   // местене на плочка наляво/надясно между видимите
+  const vis = CFG.sel.filter(avail), i = vis.indexOf(k), j = i + d;
+  if (i < 0 || j < 0 || j >= vis.length) return;
+  const a = CFG.sel.indexOf(vis[i]), b = CFG.sel.indexOf(vis[j]);
+  [CFG.sel[a], CFG.sel[b]] = [CFG.sel[b], CFG.sel[a]];
+  markCustom(); buildGrid();
+}
 function buildSel() {
   const groups = {};
-  Object.values(P).forEach(p => (groups[p.g] = groups[p.g] || []).push(p));
-  const order = ['Изчислени', 'Основни', 'Турбо', 'Гориво', 'Впръскване', 'Въздух', 'Рейл и помпа', 'Температури', 'Момент', 'Дюзи и цилиндри', 'Кутия 722.6', 'Други'];
+  Object.values(P).filter(p => avail(p.k)).forEach(p => (groups[p.g] = groups[p.g] || []).push(p));
+  const order = ['Изчислени', 'Основни', 'Турбо', 'Гориво', 'Впръскване', 'Въздух', 'Рейл и помпа', 'Температури', 'Момент', 'Дюзи и цилиндри', 'Кутия 722.6', 'Кутия 722.9', 'Други'];
+  Object.keys(groups).forEach(g => { if (!order.includes(g)) order.push(g); });
   const box = $('sel'); box.innerHTML = '';
   order.filter(g => groups[g]).forEach(g => {
     const fs = document.createElement('fieldset');
@@ -171,7 +318,7 @@ function buildSel() {
     });
     fs.querySelector('legend button').onclick = () => {
       const all = groups[g].every(p => CFG.sel.includes(p.k));
-      groups[g].forEach(p => toggle(p.k, !all, true)); buildSel(); refresh();
+      groups[g].forEach(p => toggle(p.k, !all, true)); markCustom(); buildSel(); refresh();
     };
     box.appendChild(fs);
   });
@@ -180,7 +327,7 @@ function buildSel() {
 function toggle(k, on, quiet) {
   const i = CFG.sel.indexOf(k);
   if (on && i < 0) CFG.sel.push(k); if (!on && i >= 0) CFG.sel.splice(i, 1);
-  save(); if (!quiet) refresh();
+  if (!quiet) { markCustom(); refresh(); }
 }
 function refresh() { buildGrid(); cost(); plan = blocks(); }
 function cost() {
@@ -189,7 +336,7 @@ function cost() {
 }
 function buildThr() {
   const box = $('thr'); box.innerHTML = '';
-  Object.keys(THR).forEach(k => {
+  Object.keys(THR).filter(avail).forEach(k => {
     const t = thr(k), p = P[k];
     const row = document.createElement('div');
     row.innerHTML = `<label>${p.n} ${t[2] ? '≤' : '≥'} жълто <input type="number" step="any" value="${t[0]}"></label><label>червено <input type="number" step="any" value="${t[1]}"></label>`;
@@ -199,9 +346,15 @@ function buildThr() {
     box.appendChild(row);
   });
   [['c_skr', 'skr'], ['c_skr_rail', 'skr_rail'], ['c_skr_mm3', 'skr_mm3']].forEach(([id, k]) => { $(id).value = CFG[k]; $(id).onchange = () => { CFG[k] = parseFloat($(id).value) || 0; save(); }; });
+  $('c_axle').value = AXLE; $('c_tyre').value = TYRE;
+  $('c_axle').onchange = () => { CFG.axle = parseFloat($('c_axle').value) || null; AXLE = CFG.axle || ENGINES[ENGK].axle; save(); };
+  $('c_tyre').onchange = () => { CFG.tyre = parseFloat($('c_tyre').value) || null; TYRE = CFG.tyre || ENGINES[ENGK].tyre; save(); };
 }
 
-let cur = {}, age = {}, pk = {};
+let cur = {}, age = {}, spread = {}, pk = {}, hist = {};
+const LAM = k => /^lambda/.test(k);
+// ламбдата има смисъл само под товар и само ако въздухът и горивото са от един и същ момент
+const loadOk = () => (cur.fuel_mm3_hub || 0) >= 30 && !((cur.pedal_pct || 0) < 70);
 function show() {
   const now = performance.now();
   for (const k in tiles) {
@@ -215,26 +368,35 @@ function show() {
       const valid = !(lowBad && (cur.fuel_mm3_hub || 0) < 30);   // ламбдата е интересна само под товар
       if (valid) { if (lowBad ? v <= t[1] : v >= t[1]) el.classList.add('bad'); else if (lowBad ? v <= t[0] : v >= t[0]) el.classList.add('warn'); }
     }
-    if (isFinite(v)) {
-      const low = t && t[2];
-      if (!low || (cur.fuel_mm3_hub || 0) >= 30) {
-        if (!pk[k]) pk[k] = {mn: v, mx: v};
-        pk[k].mn = Math.min(pk[k].mn, v); pk[k].mx = Math.max(pk[k].mx, v);
+    const fresh = now - (age[k] || 0) < 1500 && (spread[k] || 0) < 700;
+    if (isFinite(v) && fresh) {
+      let x = v;
+      if (LAM(k)) {   // само под товар и медиана от 3 поредни, за да не хваща единични скокове
+        if (!loadOk()) { hist[k] = []; x = NaN; }
+        else { hist[k] = (hist[k] || []).concat(v).slice(-3); x = hist[k].length < 3 ? NaN : [...hist[k]].sort((a, b) => a - b)[1]; }
+      }
+      if (isFinite(x)) {
+        if (!pk[k]) pk[k] = {mn: x, mx: x};
+        pk[k].mn = Math.min(pk[k].mn, x); pk[k].mx = Math.max(pk[k].mx, x);
       }
     }
-    if (pk[k]) el.querySelector('.pk').textContent = `мин ${pk[k].mn.toFixed(prec(p))} · макс ${pk[k].mx.toFixed(prec(p))}`;
+    if (pk[k]) el.querySelector('.pk').textContent = `мин ${pk[k].mn.toFixed(prec(p))} · макс ${pk[k].mx.toFixed(prec(p))}${LAM(k) ? ' (газ)' : ''}`;
   }
 }
 function derive() {
   const now = performance.now();
-  for (const p of DER) {
-    if (p.d.every(k => isFinite(cur[k]))) { cur[p.k] = p.f(cur); age[p.k] = Math.min(...p.d.map(k => age[k] || 0)); }
+  for (const p of DERA) {
+    if (p.d.every(k => isFinite(cur[k]))) {
+      const a = p.d.map(k => age[k] || 0);
+      cur[p.k] = p.f(cur); age[p.k] = Math.min(...a);
+      spread[p.k] = Math.max(Math.max(...a) - Math.min(...a), ...p.d.map(k => spread[k] || 0));
+    }
   }
 }
 
 // ---------- декодиране ----------
 function decode(body, e, b) {
-  for (const p of RAW) {
+  for (const p of RAWA) {
     if (p.e !== e || p.b !== b) continue;
     const i = p.bit >> 3; let raw;
     if (p.len === 16) { if (i + 1 >= body.length) continue; raw = (body[i] << 8) | body[i + 1]; if (p.s && raw > 32767) raw -= 65536; }
@@ -264,6 +426,7 @@ async function connect() {
   if (running) return;
   if (!navigator.bluetooth) { st('Този браузър няма Bluetooth. На iPhone ползвай Bluefy, на Android Chrome.'); return; }
   let step = 'избор на адаптер';
+  errs = {}; setErr('x', null);
   try {
     st('Избери адаптера (Vgate / IOS-Vlink)…');
     try {
@@ -305,8 +468,8 @@ async function connect() {
     step = 'настройка на адаптера';
     await init();
   } catch (e) {
-    const why = [e && e.name, e && e.message].filter(Boolean).join(': ') || String(e) || 'без описание';
-    st('Грешка при „' + step + '“: ' + why);
+    st('Грешка при „' + step + '“: ' + errText(e));
+    setErr('conn', 'Грешка при „' + step + '“: ' + errText(e));
   }
 }
 
@@ -340,10 +503,11 @@ async function head(e) { const h = e === 'g' ? '7E1' : '7E0'; if (hdr !== h) { a
 async function req(e, pid) {
   await head(e);
   const hex = pid.toString(16).toUpperCase().padStart(2, '0');
-  const b = parse(await send('21' + hex, 1200));
+  const txt = await send('21' + hex, 1200);
+  const b = parse(txt);
   const i = b.findIndex((x, k) => (x === 0x61 && b[k + 1] === pid) || x === 0x7F);
-  if (i < 0) return null;
-  if (b[i] === 0x7F) return 'neg';
+  if (i < 0) return {none: txt.replace(/\s+/g, ' ').trim()};
+  if (b[i] === 0x7F) return {neg: b[i + 2]};
   return b.slice(i);
 }
 
@@ -359,13 +523,48 @@ async function readBlock(e, pid) {
   return r;
 }
 
+// разпознаване: декодира 21 03 и по двата начина и гледа кое е правдоподобно (само чете)
+function detect(body) {
+  const score = list => {
+    const o = {};
+    for (const p of list) {
+      if (p.e !== 'm' || p.b !== 3 || p.len !== 16) continue;
+      const i = p.bit >> 3; if (i + 1 >= body.length) continue;
+      let raw = (body[i] << 8) | body[i + 1]; if (p.s && raw > 32767) raw -= 65536;
+      o[p.k] = raw * p.mul + (p.off || 0);
+    }
+    let s = 0;
+    if (o.atm_hPa > 600 && o.atm_hPa < 1100) s += 2;
+    if (o.coolant_C > -40 && o.coolant_C < 130) s++;
+    if (o.iat_T1_C > -40 && o.iat_T1_C < 90) s++;
+    if (o.rpm >= 0 && o.rpm < 6000) s++;
+    if (o.boost_hPa > (o.atm_hPa || 900) - 150 && o.boost_hPa < 3500) s++;
+    return s;
+  };
+  const a = score(RAW), b = score(RAW_CR4);
+  if (a >= 5 && a > b) return 'cr3';
+  if (b >= 5 && b > a) return 'cr4';
+  return null;
+}
+
 async function init() {
   st('Настройвам адаптера…');
-  await send('ATZ', 2500);
+  const z = await send('ATZ', 2500);
+  if (!/ELM|STN|OBD|v\d/i.test(z)) setErr('atz', 'Адаптерът не отговори нормално на ATZ: „' + z.replace(/\s+/g, ' ').trim().slice(0, 40) + '“');
   for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP6', 'ATCAF1', 'ATAT1', 'ATST64']) await send(c);
   hdr = ''; sess = {}; bad = {};
   const r = await readBlock('m', 3);
-  if (!Array.isArray(r)) { st('Двигателят не отговаря на 21 03. Контактът включен ли е?'); return; }
+  if (!Array.isArray(r)) { st('Двигателят не отговаря на 21 03: ' + why(r) + '. Контактът включен ли е?'); return; }
+  setErr('atz', null);
+  const det = detect(r);
+  if (CFG.eng === 'auto') {
+    if (det === 'cr4') CFG.detected = 'om642';
+    else if (det === 'cr3' && ENGINES[CFG.detected || 'om646'].ecu !== 'cr3') CFG.detected = 'om646';
+    save(); applyEngine(); renderEng(); buildSel(); buildThr(); refresh();
+    setErr('eng', det ? null : 'Не можах да разпозная двигателя, ползвам ' + ENGINES[ENGK].n + '. Избери го ръчно горе.');
+  } else if (det && det !== ENGINES[ENGK].ecu) {
+    setErr('eng', `Отговорът прилича на ${det.toUpperCase()}, а е избран ${ENGINES[ENGK].n}. Смени двигателя горе или избери „автоматично“.`);
+  } else setErr('eng', null);
   decode(r, 'm', 3);
   running = true; loop();
 }
@@ -380,7 +579,11 @@ async function loop() {
         const id = e + b;
         if ((bad[id] || 0) >= 3) continue;
         const r = await readBlock(e, b);
-        if (Array.isArray(r)) { decode(r, e, b); bad[id] = 0; } else bad[id] = (bad[id] || 0) + 1;
+        if (Array.isArray(r)) { decode(r, e, b); bad[id] = 0; setErr(id, null); }
+        else {
+          bad[id] = (bad[id] || 0) + 1;
+          setErr(id, `${e === 'g' ? 'Кутия ' : ''}21 ${hx(b)}: ${why(r)}${bad[id] >= 3 ? ' – пропускам го' : ''}`);
+        }
         if (!running) break;
       }
       derive(); show(); log();
@@ -388,7 +591,7 @@ async function loop() {
         lastTP = performance.now();
         for (const e of Object.keys(sess)) { await head(e); await send('3E01', 400); }
       }
-    } catch (e) { if (!running) break; st('Грешка: ' + e.message); await new Promise(r => setTimeout(r, 500)); }
+    } catch (e) { if (!running) break; setErr('loop', 'Грешка при четене: ' + errText(e)); await new Promise(r => setTimeout(r, 500)); }
   }
   st((stopping ? 'Спряно' : 'Връзката прекъсна') + ' · ' + rec.length + ' реда записани. Натисни „Свали CSV“.');
 }
@@ -415,7 +618,7 @@ async function runDemo() {
     const t = (performance.now() - t0) / 1000, ph = t % 12, pull = ph > 3 && ph < 10, x = (ph - 3) / 7;
     const rpm = pull ? 1800 + x * 2600 : 1500, fuel = pull ? 60 + 32 * Math.sin(x * Math.PI) : 12, n = performance.now();
     const set = (k, v) => { cur[k] = v; age[k] = n; };
-    for (const p of RAW) set(p.k, (p.off || 0) + (Math.sin(t / 3 + p.bit) + 1) * 50 * (p.mul >= 1 ? 1 : p.mul * 100) );
+    for (const p of RAWA) set(p.k, (p.off || 0) + (Math.sin(t / 3 + p.bit) + 1) * 50 * (p.mul >= 1 ? 1 : p.mul * 100) );
     set('rpm', rpm); set('fuel_mm3_hub', fuel); set('atm_hPa', 925); set('boost_hPa', pull ? 2225 + 300 * Math.sin(ph) : 1000);
     set('boost_des_hPa', pull ? 3135 : 1000); set('air_mg_hub', fuel * 0.835 * 14.5 * (pull ? 1.4 : 3)); set('rail_bar', pull ? 1650 : 400);
     set('charge_T2_C', 35); set('coolant_C', 88); set('vnt_pct', pull ? 30 : 60); set('soi_main_deg', pull ? 6 : 2); set('inj_main_us', pull ? 1500 + fuel * 4 : 400);
@@ -431,7 +634,7 @@ function csv() {
   let out = '';
   for (const r of rec) out += Array.isArray(r) ? r.join(',') + '\n' : (out ? '\n' : '') + 'time_s,' + r.h.join(',') + '\n';
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], {type: 'text/csv'}));
-  a.download = 'tablo_' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '') + '.csv'; a.click();
+  a.download = 'tablo_' + ENGK + '_' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '') + '.csv'; a.click();
 }
 
 let lock = null;
@@ -450,8 +653,16 @@ $('bx').onclick = () => {
   st('Спряно · ' + rec.length + ' реда записани. Натисни „Свали CSV“.');
   setTimeout(() => { stopping = false; }, 4000);
 };
-$('b_def').onclick = () => { CFG.sel = [...DEFSEL]; CFG.big = [...DEFBIG]; save(); buildSel(); refresh(); };
-$('b_none').onclick = () => { CFG.sel = []; save(); buildSel(); refresh(); };
+$('b_def').onclick = () => setPreset('osn');
+$('b_none').onclick = () => { CFG.sel = []; markCustom(); buildSel(); refresh(); };
+$('barr').onclick = () => { const on = $('grid').classList.toggle('arr'); $('barr').classList.toggle('on', on); $('barr').textContent = on ? 'Готово' : 'Подреди'; };
+$('eng').onchange = () => {
+  CFG.eng = $('eng').value; CFG.axle = CFG.tyre = null; save();
+  applyEngine(); renderEng(); buildSel(); buildThr(); refresh(); setErr('eng', null);
+  if (CFG.preset !== 'custom') setPreset(CFG.preset);
+};
+applyEngine(); renderEng(); renderPresets();
+if (CFG.preset !== 'custom') { const s = presetSel(CFG.preset); CFG.sel = s.sel; CFG.big = s.big; }
 buildSel(); buildThr(); refresh();
 if (location.hash === '#demo') runDemo();
 </script>
