@@ -91,6 +91,10 @@ td.t{text-align:center;color:var(--muted)}
     <button class="btn sm" id="cok">Добави</button><button class="btn sm" id="cx">Отказ</button>
   </span>
   <button class="btn sm hidden" id="fullth">Пълна газ (педал ≥ 90)</button>
+  <button class="btn sm hidden" id="pullsbtn" aria-pressed="false" title="Педал ≥ 85% поне 0.8 s, по 2 s преди и след">Само дърпания</button>
+  <label class="lbl hidden" id="gearl" style="font-weight:400">Предавка <select id="gearsel"></select></label>
+  <label class="lbl" id="stepl" style="font-weight:400" title="Показва по един ред на всеки интервал, за да не са толкова много редове">Стъпка <select id="step">
+    <option value="0">всеки ред</option><option value="0.1">0.1 s</option><option value="0.2">0.2 s</option><option value="0.5">0.5 s</option><option value="1">1 s</option></select></label>
   <span id="skr" class="lbl hidden" style="display:inline-flex;gap:6px;align-items:center;font-weight:400"></span>
   <span class="spacer"></span>
   <span class="lbl" id="shown"></span>
@@ -113,6 +117,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let HEAD=[], ROWS=[], NUM=[], ORDER=[], VIS=[], SORT={c:-1,d:0}, DESC={}, ROWH=29;
 let SEL=null, FILT=[];   // избрани колони (имена) и условия {c,op,a,b}
+let STEP=+(ls('tbl_step')||0), PULLS=!!ls('tbl_pulls'), GEAR=null, PULLSET=new Set(), NPULLS=0, GJ=-1, TDIV=1;
 const MAIN=['rpm','pedal_pct','speed_kmh','gear_info','gear_calc','boost_rel_bar','boost_des_rel_bar','boost_hPa','boost_des_hPa','vnt_pct',
   'fuel_mm3_hub','fuel_real_mm3_hub','q_wish_mm3','q_setpoint_mm3','rail_bar','rail_des_bar','soi_main_deg','eoi_deg_atdc',
   'maf_norm_kgh','charge_T2_C','coolant_C','lambda_norm','lambda_sd',
@@ -149,6 +154,7 @@ function load(name,text){
   if(UP.get('cols')) SEL=new Set(UP.get('cols').split(',').filter(n=>HEAD.includes(n)));
   if(UP.get('f')) FILT=UP.get('f').split(';').map(x=>{ const [c,op,a,b]=x.split(':'); return {c,op,a:+a,b:b!=null?+b:undefined}; }).filter(f=>HEAD.includes(f.c)&&OPS[f.op]);
   $('bar').classList.remove('hidden'); $('fullth').classList.toggle('hidden',!HEAD.includes('pedal_pct'));
+  initExtra();
   fillCondCols(); drawChips(); computeOrder();
   $('name').textContent=name; document.title='Таблица: '+name;
   const t0=NUM[0]?.[0], t1=NUM[NUM.length-1]?.[0];
@@ -195,7 +201,7 @@ function render(full){
   const q=$('q').value.trim().toLowerCase();
   VIS=HEAD.map((_,j)=>j).filter(j=>j===0||((!SEL||SEL.has(HEAD[j]))&&(!q||HEAD[j].toLowerCase().includes(q)||(DESC[HEAD[j]]?.d||'').toLowerCase().includes(q))));
   $('colbtn').textContent=`Колони (${VIS.length-1}/${HEAD.length-1})`;
-  $('shown').textContent=FILT.length?`Показани ${ORDER.length} от ${ROWS.length} реда`:`${ROWS.length} реда`;
+  $('shown').textContent=(FILT.length||STEP||PULLS||GEAR!=null)?`Показани ${ORDER.length} от ${ROWS.length} реда`+(PULLS?` · ${NPULLS} дърпания`:''):`${ROWS.length} реда`;
   if(full||render.lastVis!==VIS.join()){
     render.lastVis=VIS.join();
     const W=widths(); $('cg').innerHTML=W.map(w=>`<col style="width:${w}px">`).join('');
@@ -230,13 +236,45 @@ function test(v,f){ if(v==null) return false; switch(f.op){ case 'ge':return v>=
   case 'eq':return Math.abs(v-f.a)<1e-9; case 'bt':return v>=Math.min(f.a,f.b)&&v<=Math.max(f.a,f.b); } return true; }
 function computeOrder(){
   const F=FILT.map(f=>({...f,j:HEAD.indexOf(f.c)})).filter(f=>f.j>=0);
-  ORDER=[]; for(let i=0;i<ROWS.length;i++){ if(F.every(f=>test(NUM[i][f.j],f))) ORDER.push(i); }
+  ORDER=[]; for(let i=0;i<ROWS.length;i++){
+    if(PULLS&&!PULLSET.has(i)) continue;
+    if(GEAR!=null&&GJ>=0&&NUM[i][GJ]!==GEAR) continue;
+    if(F.every(f=>test(NUM[i][f.j],f))) ORDER.push(i); }
+  if(STEP>0&&/time/i.test(HEAD[0])){   // по един ред на всеки интервал от STEP секунди (първият в интервала)
+    const out=[]; let last=null;
+    for(const i of ORDER){ const t=NUM[i][0]; if(t==null){ out.push(i); continue; }
+      const bin=Math.floor(t/TDIV/STEP+1e-9); if(bin!==last){ out.push(i); last=bin; } }
+    ORDER=out; }
   const j=SORT.c;
   if(SORT.d&&j>=0) ORDER.sort((a,b)=>{ const x=NUM[a][j], y=NUM[b][j];
     if(x==null&&y==null) return String(ROWS[a][j]??'').localeCompare(String(ROWS[b][j]??''))*SORT.d;
     if(x==null) return 1; if(y==null) return -1; return (x-y)*SORT.d; });
   $('scroll').scrollTop=0;
 }
+/* дърпания, предавка, стъпка */
+function initExtra(){
+  TDIV=/ms/i.test(HEAD[0])?1000:1;
+  const pj=HEAD.indexOf('pedal_pct');
+  PULLSET=new Set(); NPULLS=0;
+  if(pj>=0&&/time/i.test(HEAD[0])){
+    const t=i=>NUM[i][0]/TDIV; let s=-1;
+    const flush=e=>{ if(s<0) return; if(t(e)-t(s)>=0.8){ NPULLS++; const a=t(s)-2, b=t(e)+2;
+        for(let k=s;k>=0&&t(k)>=a;k--) PULLSET.add(k); for(let k=s;k<ROWS.length&&t(k)<=b;k++) PULLSET.add(k); } s=-1; };
+    for(let i=0;i<ROWS.length;i++){ const v=NUM[i][pj]; if(v!=null&&v>=85){ if(s<0) s=i; } else flush(i-1); }
+    flush(ROWS.length-1);
+  }
+  $('pullsbtn').classList.toggle('hidden',pj<0); $('pullsbtn').setAttribute('aria-pressed',PULLS&&pj>=0);
+  if(pj<0) PULLS=false;
+  GJ=['gear_calc','gear_info','gear_actual','egs_gear_actual','gear_txt'].map(n=>HEAD.indexOf(n)).find(j=>j>=0)??-1;
+  const gs=GJ>=0?[...new Set(NUM.map(r=>r[GJ]).filter(v=>v!=null&&v>=1&&v<=8&&Number.isInteger(v)))].sort((a,b)=>a-b):[];
+  $('gearl').classList.toggle('hidden',!gs.length);
+  $('gearsel').innerHTML='<option value="">всички</option>'+gs.map(g=>`<option value="${g}">${g}-ва</option>`).join('');
+  GEAR=null; $('gearsel').value='';
+  $('step').value=String(STEP);
+}
+$('pullsbtn').onclick=()=>{ PULLS=!PULLS; ls('tbl_pulls',PULLS); $('pullsbtn').setAttribute('aria-pressed',PULLS); computeOrder(); render(true); };
+$('gearsel').onchange=()=>{ GEAR=$('gearsel').value===''?null:+$('gearsel').value; computeOrder(); render(true); };
+$('step').onchange=()=>{ STEP=+$('step').value; ls('tbl_step',STEP); computeOrder(); render(true); };
 function drawChips(){
   $('chips').innerHTML=FILT.length?FILT.map((f,i)=>`<span class="chip">${esc(f.c)} ${OPS[f.op]} ${f.op==='bt'?`${f.a} – ${f.b}`:f.a}<button data-x="${i}" aria-label="махни">×</button></span>`).join('')
     :'<span class="lbl" style="font-weight:400">няма (всички редове)</span>';
