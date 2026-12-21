@@ -165,8 +165,8 @@ let errs = {};
 function setErr(id, t) { if (t) errs[id] = t; else delete errs[id]; $('err').textContent = Object.values(errs).join('\n'); }
 
 // ---------- настройки ----------
-const DEFSEL = ['eoi_deg_atdc', 'boost_rel_bar', 'fuel_real_mm3_hub', 'lambda_ecu', 'boost_des_rel_bar', 'rpm', 'rail_bar', 'charge_T2_C', 'coolant_C', 'vnt_pct'];
-const DEFBIG = ['eoi_deg_atdc', 'boost_rel_bar', 'fuel_real_mm3_hub', 'lambda_ecu'];
+const DEFSEL = ['eoi_deg_atdc', 'boost_rel_bar', 'fuel_real_mm3_hub', 'lambda_maf', 'boost_des_rel_bar', 'rpm', 'rail_bar', 'charge_T2_C', 'coolant_C', 'vnt_pct'];
+const DEFBIG = ['eoi_deg_atdc', 'boost_rel_bar', 'fuel_real_mm3_hub', 'lambda_maf'];
 // готови пресети: ключовете, които ги няма за избрания двигател, просто се пропускат
 const PRESETS = [
   {id: 'osn', n: 'Основно', big: 4, sel: ['eoi_deg_atdc', 'boost_rel_bar', 'fuel_real_mm3_hub', 'lambda_maf', 'lambda_pre_cat', 'boost_des_rel_bar', 'rpm', 'rail_bar', 'charge_T2_C', 'coolant_C', 'vnt_pct', 'egt_pre_cat_C']},

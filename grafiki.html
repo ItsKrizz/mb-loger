@@ -176,7 +176,7 @@ if(typeof document!=='undefined'){
 const CH=[
   {id:'boost',title:'Буст (bar, като на манометър = абсолютен − атмосферно)',series:[['boost_rel','реален'],['boost_des_rel','желан',true]]},
   {id:'fuel',title:'Гориво (mm³/ход)',series:[['fuel_mm3_hub','ECU'],['fuel_real_mm3_hub','реално (+скрито)'],['q_wish_mm3','иска педалът',true],['q_setpoint_mm3','след ограниченията',true]]},
-  {id:'lambda',title:'Ламбда (сметната)',series:[['lambda_norm','норм. (реалистична)'],['lambda_sd','по буст (песимистична)',true]]},
+  {id:'lambda',title:'Ламбда (сметната)',series:[['lambda_maf','MAF (реална)'],['lambda_ecu','въздух от ECU',true],['lambda_norm','MAF нормализиран (не е реалната)',true]]},
   {id:'vnt',title:'VNT (%)',series:[['vnt_pct','команда'],['vnt_base_pct','основа от картата',true]]},
   {id:'rail',title:'Рейл (bar)',series:[['rail_bar','реален'],['rail_des_bar','желан',true]]},
   {id:'air',title:'Въздух MAF (kg/h)',series:[['maf_kgh','суров'],['maf_norm_kgh','нормализиран',true]]},
@@ -271,7 +271,7 @@ function plot(cv,C,present,sel){
 function niceStep(s){ const p=Math.pow(10,Math.floor(Math.log10(s))); const n=s/p; return (n<1.5?1:n<3?2:n<7?5:10)*p; }
 function fmt(v,step){ return step<0.1?v.toFixed(2):step<1?v.toFixed(1):Math.round(v).toString(); }
 
-const TCOLS=[['fuel_mm3_hub','Гориво ECU'],['fuel_real_mm3_hub','Гориво реално'],['maf_kgh','MAF суров kg/h'],['maf_mg_hub_from_kgh','MAF суров mg/ход'],['maf_norm_kgh','MAF норм. kg/h'],['maf_norm_mg_hub','MAF норм. mg/ход'],['air_sd_mg_hub','Въздух по буст mg/ход'],['boost_hPa','Буст абс. mbar'],['boost_des_hPa','Желан абс.'],['atm_hPa','Атм.'],['boost_rel','Буст bar (абс.−атм.)'],['boost_des_rel','Желан bar (желан абс.−атм.)'],['vnt_pct','VNT %'],['rail_bar','Рейл'],['charge_T2_C','T2'],['soi_main_deg','Начало °'],['inj_main_us','Продълж. µs'],['lambda_norm','λ норм.'],['lambda_sd','λ sd']];
+const TCOLS=[['fuel_mm3_hub','Гориво ECU'],['fuel_real_mm3_hub','Гориво реално'],['maf_kgh','MAF суров kg/h'],['maf_mg_hub_from_kgh','MAF суров mg/ход'],['maf_norm_kgh','MAF норм. kg/h'],['maf_norm_mg_hub','MAF норм. mg/ход'],['air_sd_mg_hub','Въздух по буст mg/ход'],['boost_hPa','Буст абс. mbar'],['boost_des_hPa','Желан абс.'],['atm_hPa','Атм.'],['boost_rel','Буст bar (абс.−атм.)'],['boost_des_rel','Желан bar (желан абс.−атм.)'],['vnt_pct','VNT %'],['rail_bar','Рейл'],['charge_T2_C','T2'],['soi_main_deg','Начало °'],['inj_main_us','Продълж. µs'],['lambda_maf','λ MAF'],['lambda_ecu','λ ECU']];
 function table(S){
   const box=$('table'); if(!S){ box.innerHTML='<p class="muted">Избери дърпане.</p>'; return; }
   const mono=monotonic(S.P.seg); const cols=TCOLS.filter(([k])=>S.P.seg.some(r=>r[k]!=null));

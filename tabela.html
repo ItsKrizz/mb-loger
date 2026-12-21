@@ -120,7 +120,7 @@ let SEL=null, FILT=[];   // избрани колони (имена) и усло
 let STEP=+(ls('tbl_step')||0), PULLS=!!ls('tbl_pulls'), GEAR=null, PULLSET=new Set(), NPULLS=0, GJ=-1, TDIV=1;
 const MAIN=['rpm','pedal_pct','speed_kmh','gear_info','gear_calc','boost_rel_bar','boost_des_rel_bar','boost_hPa','boost_des_hPa','vnt_pct',
   'fuel_mm3_hub','fuel_real_mm3_hub','q_wish_mm3','q_setpoint_mm3','rail_bar','rail_des_bar','soi_main_deg','eoi_deg_atdc',
-  'maf_norm_kgh','charge_T2_C','coolant_C','lambda_norm','lambda_sd',
+  'maf_kgh','charge_T2_C','coolant_C','lambda_maf','lambda_ecu',
   'program_txt','selector_txt','gear_actual','gear_target','engine_rpm','turbine_rpm','engine_nm','tcc_slip_rpm','kickdown'];
 function ls(k,v){ try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)||'null'); localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return null; } }
 
