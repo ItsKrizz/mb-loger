@@ -58,17 +58,28 @@ select{background:var(--panel);color:var(--fg);border:1px solid var(--line);bord
     <button id="br">Нулирай върхове</button>
     <button id="bx">Спри</button>
     <button id="bs">Свали CSV</button>
+    <button id="bclr">Изчисти записа</button>
     <div id="st">Не е свързан.</div>
   </div>
   <div class="bar2">
     <select id="eng" title="Двигател"></select>
     <span id="presets"></span>
     <button id="barr">Подреди</button>
+    <button id="bsavemy" style="display:none">Запази като Моя</button>
+  </div>
+  <div id="csvbox" style="display:none;border:1px solid var(--muted);border-radius:8px;padding:10px;margin:0 0 10px">
+    <div id="csvinfo" class="info" style="margin-top:0"></div>
+    <div class="bar2" style="margin:6px 0 0">
+      <button id="csvshare" class="main">Сподели / запази файла</button>
+      <a id="csvlink" style="padding:6px 10px;border:1px solid var(--muted);border-radius:6px;color:inherit;text-decoration:none">Отвори / свали</a>
+      <button id="csvcopy">Копирай като текст</button>
+      <button id="csvclose">Затвори</button>
+    </div>
   </div>
   <div id="err"></div>
 
   <div class="grid" id="grid"></div>
-  <div class="info">Докосни плочка, за да стане голяма или малка. „Подреди“ показва стрелки за местене. Всяка промяна се пази като „Моя“.</div>
+  <div class="info">Докосни плочка, за да стане голяма или малка. „Подреди“ показва стрелки за местене. Промените в „Моя“ се пазят веднага; ако променяш готов пресет, натисни „Запази като Моя“, иначе „Моя“ не се пипа. Записът се пази и при презареждане на страницата, докато не натиснеш „Изчисти записа“.</div>
 
   <details id="dsel">
     <summary>Какво да чете (отметки)</summary>
@@ -240,12 +251,17 @@ function presetSel(id) {
 }
 function setPreset(id) {
   const s = id === 'custom' ? CFG.custom : presetSel(id);
-  CFG.sel = [...s.sel]; CFG.big = [...s.big]; CFG.preset = id; pk = {}; hist = {};
+  CFG.sel = [...s.sel]; CFG.big = [...s.big]; CFG.preset = id; CFG.edited = false; pk = {}; hist = {};
   save(); buildSel(); refresh(); renderPresets();
 }
-function markCustom() {   // всяка ръчна промяна става „Моя“ и се пази
-  CFG.custom = {sel: [...CFG.sel], big: [...CFG.big]}; CFG.preset = 'custom';
+function markCustom() {   // в „Моя“ промяната се пази веднага; в готов пресет е временна, докато не натиснеш „Запази като Моя“
+  if (CFG.preset === 'custom') { CFG.custom = {sel: [...CFG.sel], big: [...CFG.big]}; CFG.edited = false; }
+  else CFG.edited = true;
   save(); renderPresets();
+}
+function saveAsMine() {
+  CFG.custom = {sel: [...CFG.sel], big: [...CFG.big]}; CFG.preset = 'custom'; CFG.edited = false;
+  save(); renderPresets(); st('Запазено като „Моя“.');
 }
 function renderPresets() {
   const box = $('presets'); box.innerHTML = '';
@@ -253,6 +269,8 @@ function renderPresets() {
     const b = document.createElement('button'); b.textContent = n; b.className = CFG.preset === id ? 'on' : '';
     b.onclick = () => setPreset(id); box.appendChild(b);
   });
+  const sm = $('bsavemy');
+  if (sm) { sm.style.display = CFG.preset !== 'custom' && CFG.edited ? '' : 'none'; }
 }
 function renderEng() {
   const s = $('eng');
@@ -593,6 +611,7 @@ async function loop() {
       }
     } catch (e) { if (!running) break; setErr('loop', 'Грешка при четене: ' + errText(e)); await new Promise(r => setTimeout(r, 500)); }
   }
+  persist(true);
   st((stopping ? 'Спряно' : 'Връзката прекъсна') + ' · ' + rec.length + ' реда записани. Натисни „Свали CSV“.');
 }
 
@@ -603,6 +622,7 @@ function log() {
   if (keys.join() !== recCols.join()) { recCols = keys; rec.push({h: keys}); }   // смяна на колоните - нов хедър в CSV
   rec.push([((now - t0) / 1000).toFixed(2), ...keys.map(k => isFinite(cur[k]) ? +cur[k].toFixed(4) : '')]);
   if (rec.length > 30000) { rec.splice(1, 1); }
+  persist();
   if (now - lastHz > 1000) {
     const skip = Object.entries(bad).filter(([, n]) => n >= 3).map(([id]) => (id[0] === 'g' ? 'кутия ' : '') + '21 ' + (+id.slice(1)).toString(16).toUpperCase());
     st((demo ? 'ДЕМО · ' : 'Свързан · ') + (cnt * 1000 / (now - lastHz)).toFixed(1) + ' Hz · ' + rec.length + ' реда' + (skip.length ? ' · не отговарят: ' + skip.join(', ') : ''));
@@ -630,12 +650,72 @@ async function runDemo() {
 }
 
 // ---------- CSV ----------
-function csv() {
+// Bluefy/iOS често не сваля файл с a.download - затова: споделяне (Files/Запази във Файлове), видим линк и копиране
+let csvUrl = null, csvText = '', csvName = '';
+function csvBuild() {
   let out = '';
   for (const r of rec) out += Array.isArray(r) ? r.join(',') + '\n' : (out ? '\n' : '') + 'time_s,' + r.h.join(',') + '\n';
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], {type: 'text/csv'}));
-  a.download = 'tablo_' + ENGK + '_' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '') + '.csv'; a.click();
+  return out;
 }
+function csv() {
+  const rows = rec.filter(Array.isArray).length;
+  if (!rows) { st('Няма записани редове.'); return; }
+  csvText = csvBuild();
+  csvName = 'tablo_' + ENGK + '_' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '') + '.csv';
+  if (csvUrl) URL.revokeObjectURL(csvUrl);
+  csvUrl = URL.createObjectURL(new Blob([csvText], {type: 'text/csv'}));
+  const link = $('csvlink'); link.href = csvUrl; link.download = csvName; link.target = '_blank';
+  $('csvinfo').textContent = `${rows} реда · ${(csvText.length / 1024).toFixed(0)} KB · ${csvName}. Ако „Сподели“ не работи, задръж пръст върху „Отвори / свали“ или копирай текста.`;
+  $('csvshare').style.display = navigator.share ? '' : 'none';
+  $('csvbox').style.display = '';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!ios) { try { link.click(); } catch (e) {} }   // на компютър/Android сваля директно; на iPhone - с бутоните
+}
+$('csvshare').onclick = async () => {
+  try {
+    const f = new File([csvText], csvName, {type: 'text/csv'});
+    if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f], title: csvName});
+    else await navigator.share({title: csvName, text: csvText});
+  } catch (e) { if (e && e.name !== 'AbortError') st('Споделянето не става (' + errText(e) + '). Пробвай „Копирай като текст“.'); }
+};
+$('csvcopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(csvText); st('Копирано. Постави го в Бележки или в имейл и го запази като .csv.'); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = csvText; ta.style.cssText = 'width:100%;height:160px';
+    $('csvbox').appendChild(ta); ta.focus(); ta.select();
+    st('Маркирах текста отдолу: натисни „Копирай“ от менюто.');
+  }
+};
+$('csvclose').onclick = () => { $('csvbox').style.display = 'none'; };
+
+// автоматично пазене на записа (IndexedDB), за да не се губи при презареждане/затваряне
+const DB = {
+  open() { return new Promise((ok, no) => { const r = indexedDB.open('tablo_rec', 1); r.onupgradeneeded = () => r.result.createObjectStore('r'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
+  async put(v) { const d = await this.open(); return new Promise((ok, no) => { const t = d.transaction('r', 'readwrite'); t.objectStore('r').put(v, 'last'); t.oncomplete = ok; t.onerror = () => no(t.error); }); },
+  async get() { const d = await this.open(); return new Promise((ok, no) => { const q = d.transaction('r').objectStore('r').get('last'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); },
+};
+let lastSaved = 0, savedLen = 0;
+async function persist(force) {
+  if (demo) return;
+  if (!force && (performance.now() - lastSaved < 5000 || rec.length === savedLen)) return;
+  lastSaved = performance.now(); savedLen = rec.length;
+  try { await DB.put({rec, eng: ENGK, t: Date.now()}); } catch (e) {}
+}
+(async () => {
+  try {
+    const v = await DB.get();
+    if (v && Array.isArray(v.rec) && v.rec.some(Array.isArray) && !rec.length) {
+      rec = v.rec; savedLen = rec.length;
+      const n = rec.filter(Array.isArray).length;
+      st(`Има запазен запис от ${new Date(v.t).toLocaleString('bg-BG')} · ${n} реда. „Свали CSV“ за да го вземеш, „Изчисти записа“ за нов.`);
+    }
+  } catch (e) {}
+})();
+$('bclr').onclick = async () => {
+  if (rec.length && !confirm('Да изтрия ли записаните ' + rec.filter(Array.isArray).length + ' реда?')) return;
+  rec = []; recCols = []; savedLen = 0; await persist(true); st('Записът е изчистен.');
+};
+window.addEventListener('pagehide', () => persist(true));
 
 let lock = null;
 async function keepAwake() { try { if ('wakeLock' in navigator) lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
@@ -650,10 +730,12 @@ $('bx').onclick = () => {
   stopping = true; running = false;
   try { if (dev && dev.gatt && dev.gatt.connected) dev.gatt.disconnect(); } catch (e) {}
   if (lock) { try { lock.release(); } catch (e) {} lock = null; }
+  persist(true);
   st('Спряно · ' + rec.length + ' реда записани. Натисни „Свали CSV“.');
   setTimeout(() => { stopping = false; }, 4000);
 };
 $('b_def').onclick = () => setPreset('osn');
+$('bsavemy').onclick = saveAsMine;
 $('b_none').onclick = () => { CFG.sel = []; markCustom(); buildSel(); refresh(); };
 $('barr').onclick = () => { const on = $('grid').classList.toggle('arr'); $('barr').classList.toggle('on', on); $('barr').textContent = on ? 'Готово' : 'Подреди'; };
 $('eng').onchange = () => {
@@ -662,7 +744,7 @@ $('eng').onchange = () => {
   if (CFG.preset !== 'custom') setPreset(CFG.preset);
 };
 applyEngine(); renderEng(); renderPresets();
-if (CFG.preset !== 'custom') { const s = presetSel(CFG.preset); CFG.sel = s.sel; CFG.big = s.big; }
+if (CFG.preset !== 'custom') { const s = presetSel(CFG.preset); CFG.sel = s.sel; CFG.big = s.big; CFG.edited = false; renderPresets(); }
 buildSel(); buildThr(); refresh();
 if (location.hash === '#demo') runDemo();
 </script>
